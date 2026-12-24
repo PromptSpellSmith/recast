@@ -36,15 +36,17 @@ Then, in Claude Code or Codex:
 
 You can also start from a screen recording, a screenshot or an idea. It finds out who made the thing, films it, measures it, writes the prompt, tries it on agents who never saw the original, and mends the sentence that went wrong.
 
-Only want the measuring? That part runs on Linux and macOS, with Node 22 and ffmpeg:
+Only want the measuring? That part needs only Node 22 and ffmpeg:
 
 ```sh
 git clone https://github.com/PromptSpellSmith/recast && cd recast
 npm ci && npx playwright install chromium
 
-node skills/recast/scripts/record.mjs recasts/shelf-that-opens/scene-demo.json out  # a clip, and a log of every part that moved
-node skills/recast/scripts/measure.mjs out/motion.json                              # what moved, how far, how long, on what curve
+node skills/recast/scripts/record.mjs recasts/shelf-that-opens/scene-demo.json out
+node skills/recast/scripts/measure.mjs out/motion.json
 ```
+
+The first films it and logs every part that moved. The second says what moved, how far, how long and on what curve.
 
 A scene is a page, one element and a few places to put the cursor. Copy [this one](recasts/shelf-that-opens/scene-demo.json).
 
@@ -66,7 +68,7 @@ A scene is a page, one element and a few places to put the cursor. Copy [this on
 
 ## Not checked yet
 
-One recast so far. Safari, Firefox and a real phone are still to do, and nobody has taken `/recast` from start to finish on a video or a bare idea. If you do, tell us where it broke.
+One recast so far. We've run the tools on Linux only. Safari, Firefox and a real phone are still to do, and nobody has taken `/recast` from start to finish on a video or a bare idea. If you do, tell us where it broke.
 
 Seen something beautiful? [Ask for a recast](https://github.com/PromptSpellSmith/recast/issues/new?template=recast.yml), or send one.
 
