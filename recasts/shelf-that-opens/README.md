@@ -10,7 +10,7 @@ where it was, so the sides stretch and you see a drawer.
 |---|---|---|
 | `prompts/v1.txt` | A screenshot, and what we liked | Both agents redrew X's shelf and made the whole room swing. Not kept here: the drawing is X's |
 | `prompts/v2.txt` | How it works, no picture | The drawers, in cabinets of their own. The room faded, dashes ran across the fronts, boxes came out too far. All three were in our wording |
-| `prompts/v3.txt` | The same, with those sentences mended | See `runs/v3-*`. This is the one to use |
+| `prompts/v3.txt` | The same, with those faults mended, and with keyboard, phone, less motion and timing added | See `runs/v3-*`. This is the one to use |
 
 `runs/` holds the pages as the agents left them. `demo/` is `runs/v3-claude-1`, unchanged.
 `spec.md` has the measurements and where we misread them. `RULES.md` is how we judged.

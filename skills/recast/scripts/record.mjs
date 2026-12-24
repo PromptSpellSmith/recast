@@ -24,19 +24,23 @@ console.log(JSON.stringify(did));
 
 // Only the element, never the page round it: a signed-in page shows whose it is.
 const { box } = did;
-const k = scene.scale;
+// Headless Chromium sends frames at the page's own size, a real browser at the screen's. Look, don't assume.
+const one = path.join(out, 'frames', fs.readdirSync(path.join(out, 'frames')).find((f) => f.endsWith('.jpg')));
+const size = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', one], { encoding: 'utf8' });
+const [frameWidth, frameHeight] = size.trim().split(',').map(Number);
+const k = frameWidth / scene.width;
 const even = (n) => Math.floor(n / 2) * 2;
 const x = Math.max(0, even((box.x - scene.pad) * k));
 const y = Math.max(0, even((box.y - scene.pad) * k));
-const w = Math.min(even((box.w + scene.pad * 2) * k), scene.width * k - x);
-const h = Math.min(even((box.h + scene.pad * 2) * k), scene.height * k - y);
+const w = Math.min(even((box.w + scene.pad * 2) * k), frameWidth - x);
+const h = Math.min(even((box.h + scene.pad * 2) * k), frameHeight - y);
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-i', path.join(out, 'frames/list.txt'),
   '-vf', `crop=${w}:${h}:${x}:${y},scale=${scene.clipWidth ?? 1280}:-2:flags=lanczos,fps=60`,
   '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', path.join(out, 'clip.mp4')]);
 fs.rmSync(path.join(out, 'frames'), { recursive: true });
 
 async function headless() {
-  const { chromium } = await import('playwright');
+  const { chromium } = await import('./browser.mjs');
   const { record } = await import(core);
   const b = await chromium.launch();
   try {

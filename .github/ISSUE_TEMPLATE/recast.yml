@@ -1,0 +1,22 @@
+name: Recast this
+description: An interaction you love and want to understand
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      placeholder: https://...
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What moves, and what does it feel like?
+      placeholder: The folders open when I point at them. They feel like small physical objects.
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Who made it?
+      description: Their own post about it is best. We name them before we show ours.

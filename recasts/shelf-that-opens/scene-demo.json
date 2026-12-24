@@ -1,0 +1,2 @@
+{ "url": "https://promptspellsmith.com/play/shelf-that-opens/demo/", "root": "#cabinet", "from": [0.5, 0.6],
+  "stops": [ { "name": "Spells opens", "at": [0.17, 0.317], "hold": 1600 }, { "name": "Spells closes", "at": [0.5, 0.6], "hold": 1000 } ] }

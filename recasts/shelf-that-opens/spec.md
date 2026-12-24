@@ -2,7 +2,9 @@
 
 Measured on 2026-12-24 in a real browser at 1440 x 900, from the outside: we moved the
 cursor and logged what each part of the drawing did, frame by frame. No code was copied.
-Repeat it with `scene-one.json`, `scene-bounce.json` and `scene-word.json`.
+Repeat it with `scene-one.json`, `scene-bounce.json` and `scene-word.json`. The page turns scripts away, so
+`record.mjs` needs `--live`: your own browser, through [ego lite](https://github.com/citrolabs/ego-lite) on a Mac.
+To try the tools without that, use `scene-demo.json`, which films our own cabinet.
 
 Made by Benji Taylor with Joel Epps, @valebearzotti, @dvnahuel, @sanco_dev, @ema_marchisio,
 @ragojose, @nicoduc and @alexabraham: https://x.com/benjitaylor/status/2104686733594116320

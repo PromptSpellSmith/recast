@@ -28,7 +28,7 @@ link at the top of `spec.md`. No maker found: say so there.
 | You were given | Do this |
 |---|---|
 | A website | Write `scene.json` (below), then `node scripts/record.mjs scene.json <out>` |
-| A website that turns scripts away | The same with `--live`: the reader's own browser, if `ego-browser` is there. Never work around a bot check |
+| A website that turns scripts away | The same with `--live`: the reader's own browser, if `ego-browser` ([ego lite](https://github.com/citrolabs/ego-lite), Mac only) is there. Never work around a bot check |
 | A video | `ffmpeg -i clip.mp4 -vf "fps=12,scale=960:-1,tile=4x4" sheet-%02d.png`, and read the sheets in order |
 | A picture | You can see the look, not the motion. Say in `spec.md` that the motion is your guess |
 | An idea | Skip to step 4 |

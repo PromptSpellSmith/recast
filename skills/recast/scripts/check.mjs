@@ -7,7 +7,7 @@
 //   it was 99% there. That time is read off the screen, so it is rough: measure.mjs is exact.
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const [file, label, out] = process.argv.slice(2);
 if (!file || !label) {
