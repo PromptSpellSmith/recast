@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Spellsmith</title>
+<meta name="description" content="A library of AI prompts, kept in an open cabinet.">
+<style>
+  :root { --ink: #000; --gray: #d6d6d6; --paper: #fff; }
+  * { box-sizing: border-box; border-radius: 0; }
+  html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100svh;
+    display: flex; flex-direction: column; align-items: center;
+    font: 17px/1.4 "Gill Sans", "Gill Sans MT", "Gill Sans Nova", Cabin, Candara, "Trebuchet MS", sans-serif;
+    overflow-x: hidden;
+  }
+  header { width: 100%; max-width: 420px; padding: 28px 20px 0; text-align: center; }
+  h1 { margin: 0 0 14px; font-size: 26px; line-height: 1.2; font-weight: 400; text-wrap: balance; }
+  form { display: flex; border: 1px solid var(--ink); }
+  input, form button {
+    font: inherit; color: inherit; background: none; border: 0; margin: 0; height: 44px;
+    appearance: none; -webkit-appearance: none;
+  }
+  input { flex: 1; min-width: 0; padding: 0 0 0 14px; outline: 0; }
+  input::placeholder { color: #666; opacity: 1; }
+  input::-webkit-search-cancel-button { display: none; }
+  form button { width: 46px; display: grid; place-items: center; cursor: pointer; }
+  form:focus-within { outline: 1px solid var(--ink); }
+  form button:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+  #note { margin: 6px 0 0; min-height: 1.4em; font-size: 15px; }
+  @media (max-width: 420px) { h1 { font-size: 24px; } }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  main { width: 100%; padding: 0 8px 12px; display: flex; justify-content: center; }
+  #cabinet {
+    display: block; flex: none; overflow: visible;
+    width: min(100%, max(100vh - 178px, var(--min-h)) * var(--ratio));
+    width: min(100%, max(100svh - 178px, var(--min-h)) * var(--ratio));
+    height: auto; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  #cabinet * { vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+  .line  { fill: none; stroke: currentColor; stroke-width: 1; }
+  .solid { fill: var(--paper); stroke: currentColor; stroke-width: 1; }
+  .block { fill: var(--gray); stroke: currentColor; stroke-width: 1; }
+  .face  { fill: var(--paper); stroke: none; }
+  .dash  { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; }
+  .ink   { fill: currentColor; stroke: none; }
+  .hit   { fill: transparent; stroke: none; }
+  text   { fill: currentColor; font-family: inherit; }
+
+  .box, .rabbit { cursor: pointer; outline: 0; }
+  .box { color: var(--ink); transition: color .25s; }
+  #cabinet.open .box:not(.active) { color: var(--gray); }
+  .box:focus-visible .front, .rabbit:focus-visible .body { stroke-width: 2.5; }
+  .rabbit.pressed .body { fill: var(--gray); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Welcome to Prompt Spellsmith</h1>
+  <form role="search" id="search">
+    <label class="hidden" for="q">Search prompts</label>
+    <input id="q" type="search" placeholder="Search prompts" autocomplete="off" enterkeyhint="search">
+    <button aria-label="Search">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M11.5 11.5 17 17"/></svg>
+    </button>
+  </form>
+  <p id="note" role="status"></p>
+</header>
+<main>
+  <svg id="cabinet" role="group" aria-label="Open cabinet with five boxes of prompts"></svg>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- What is in the cabinet ----------
+   World units. The vanishing point is (0,0), the middle of the cabinet.
+   z = 0 is the cabinet's front plane; z grows away from the viewer.
+   Everything at depth z is drawn at scale eye / (eye + z).
+   Items are listed outermost first on each side of the middle, so that
+   nearer things always cover the ones behind them.
+   `up` is the height of the block an item stands on.                    */
+const WIDE = {
+  view: [-612, -330, 1224, 680], minH: 400,
+  w: 560, h: 310, wall: 12, foot: 26, shelf: 45, board: 11, eye: 1000, depth: 330,
+  out: -78, label: 19, rise: 76, step: 11, gap: 9, art: 1.35,
+  items: [
+    { box: 'Spells',      on: 0, x: -492, w: 158, h: 206, z: 22, d: 250 },
+    { block: 1,           on: 0, x: -300, w: 40,  h: 128, z: 60, d: 90 },
+    { block: 1,           on: 0, x: -226, w: 206, h: 32,  z: 14, d: 260 },
+    { box: 'Words',       on: 0, x: -204, w: 146, h: 134, z: 26, d: 210, up: 32 },
+    { block: 1,           on: 0, x: 500,  w: 36,  h: 84,  z: 40, d: 120 },
+    { box: 'Skills',      on: 0, x: 286,  w: 184, h: 164, z: 22, d: 230 },
+    { rabbit: 1,          on: 0, x: 74,   w: 104, z: 70 },
+    { block: 1,           on: 1, x: -512, w: 112, h: 66,  z: 30, d: 170 },
+    { block: 1,           on: 1, x: -484, w: 56,  h: 56,  z: 50, d: 90, up: 66 },
+    { box: 'Picks',       on: 1, x: -336, w: 132, h: 142, z: 20, d: 240 },
+    { block: 1,           on: 1, x: -168, w: 58,  h: 58,  z: 50, d: 100 },
+    { block: 1,           on: 1, x: 424,  w: 44,  h: 176, z: 40, d: 120 },
+    { block: 1,           on: 1, x: 88,   w: 290, h: 38,  z: 14, d: 270 },
+    { box: 'Collections', on: 1, x: 116,  w: 226, h: 116, z: 26, d: 220, up: 38 }
+  ]
+};
+const TALL = {
+  view: [-186, -318, 372, 654], minH: 610,
+  w: 168, h: 300, wall: 8, foot: 18, shelf: 38, board: 9, eye: 760, depth: 215,
+  out: -48, label: 15.5, rise: 58, step: 8, gap: 7, art: 1,
+  items: [
+    { box: 'Spells',      on: 0, x: -156, w: 88,  h: 168, z: 14, d: 165 },
+    { block: 1,           on: 0, x: -50,  w: 16,  h: 74,  z: 50, d: 60 },
+    { block: 1,           on: 0, x: 50,   w: 110, h: 28,  z: 8,  d: 180 },
+    { box: 'Words',       on: 0, x: 62,   w: 88,  h: 112, z: 16, d: 145, up: 28 },
+    { rabbit: 1,          on: 0, x: -26,  w: 66,  z: 40 },
+    { box: 'Skills',      on: 1, x: -156, w: 84,  h: 132, z: 14, d: 160 },
+    { box: 'Picks',       on: 1, x: -58,  w: 80,  h: 100, z: 14, d: 150 },
+    { block: 1,           on: 1, x: 36,   w: 122, h: 46,  z: 8,  d: 180 },
+    { box: 'Collections', on: 1, x: 46,   w: 104, h: 84,  z: 16, d: 145, up: 46 }
+  ]
+};
+const ORDER = ['Spells', 'Words', 'Skills', 'Picks', 'Collections'];
+const SHEETS = 4;
+
+/* Words that lead the search field to a box. */
+const INDEX = {
+  Spells: 'spell magic cast incantation prompt instruction system persona role transform rewrite summarize summary',
+  Words: 'word phrase tone voice style vocabulary writing write copy email story name headline translate',
+  Skills: 'skill how task step workflow code coding debug analysis analyze research plan teach learn',
+  Picks: 'pick favorite favourite best top recommended popular new editor choice',
+  Collections: 'collection set bundle pack series group theme marketing design business school image'
+};
+
+/* ---------- Helpers ---------- */
+const svg = document.getElementById('cabinet');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const tall = matchMedia('(max-width: 700px), (max-aspect-ratio: 4/5)');
+const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const part = (v, a, b) => clamp((v - a) / (b - a));
+const settle = t => 1 - Math.pow(1 - t, 4);          // fast start, soft landing
+const el = (name, attrs, parent) => {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+const poly = pts => 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L');
+/* The first v (0..1) of a polyline, so that a line can draw itself. */
+const drawn = (pts, v) => {
+  if (v <= 0) return '';
+  const len = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let left = len.reduce((a, b) => a + b, 0) * v;
+  const out = [pts[0]];
+  for (let i = 0; i < len.length && left > 0; i++) {
+    const k = Math.min(1, left / len[i]), a = pts[i], b = pts[i + 1];
+    out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+    left -= len[i];
+  }
+  return poly(out);
+};
+
+/* ---------- The one small thing on each front paper ----------
+   Drawn in a field 72 wide (x -36..36) and 46 high. Each returns a
+   function that shows the moment v, from 0 to 1.                 */
+const ART = {
+  // A wand flicks and throws sparks.
+  Spells(g) {
+    const wand = el('g', {}, g);
+    el('path', { class: 'solid', d: 'M-23.5 40.500 2.500 17.500 5 20.500-21 43.500Z' }, wand);
+    el('path', { class: 'line', d: 'M-2.500 21.900 0 24.900' }, wand);
+    const rays = el('path', { class: 'line' }, g);
+    return v => {
+      wand.setAttribute('transform', `rotate(${-24 * (1 - settle(part(v, 0, .45)))} -22 42)`);
+      const a = settle(part(v, .35, .8)), b = settle(part(v, .5, 1));
+      let d = '';
+      if (a > 0) for (let i = 0; i < 8; i++) {
+        const t = i * Math.PI / 4 - Math.PI / 2, long = i % 2 ? 4 : 8;
+        const r0 = 4 + 2 * b, r1 = r0 + long * a;
+        d += poly([[11 + Math.cos(t) * r0, 14 + Math.sin(t) * r0], [11 + Math.cos(t) * r1, 14 + Math.sin(t) * r1]]);
+      }
+      rays.setAttribute('d', d);
+    };
+  },
+  // The magic word types itself.
+  Words(g) {
+    const word = 'please';
+    const t = el('text', { x: -24, y: 30, 'font-size': 18 }, g);
+    const caret = el('path', { class: 'line' }, g);
+    return v => {
+      t.textContent = word.slice(0, Math.round(word.length * part(v, .08, .9)));
+      const x = -24 + (t.textContent ? t.getComputedTextLength() : 0) + 2.5;
+      caret.setAttribute('d', `M${x} 14V34`);
+    };
+  },
+  // Three steps are ticked off.
+  Skills(g) {
+    const ticks = [4, 18, 32].map(y => {
+      el('path', { class: 'line', d: `M-27 ${y}h9v9h-9zM-10 ${y + 4.5}H${y === 18 ? 18 : 27}` }, g);
+      return [y, el('path', { class: 'line', style: 'stroke-width:2' }, g)];
+    });
+    return v => ticks.forEach(([y, p], i) =>
+      p.setAttribute('d', drawn([[-25.500, y + 4], [-22.500, y + 7.500], [-15.500, y - 2.500]], settle(part(v, i * .3, i * .3 + .4)))));
+  },
+  // One of three is circled.
+  Picks(g) {
+    el('path', { class: 'line', d: 'M-27 19h9v9h-9zM0 17.500 5.500 28h-11zM22 18 27.500 23.500 22 29 16.500 23.500z' }, g);
+    const ring = el('path', { class: 'line', style: 'stroke-width:2' }, g), pts = [];
+    for (let i = 0; i <= 60; i++) {
+      const t = -2.1 + i / 60 * 6.75, r = 12.500 + i / 60 * 2.2;
+      pts.push([Math.cos(t) * r, 23.500 + Math.sin(t) * r * .95]);
+    }
+    return v => ring.setAttribute('d', drawn(pts, 1 - Math.pow(1 - v, 2)));
+  },
+  // Four loose cards gather into a set.
+  Collections(g) {
+    const from = [[-33, 5], [17, 2], [-20, 31], [24, 28]], to = [[-14, 9], [1, 9], [-14, 24], [1, 24]];
+    const cards = from.map(() => el('path', { class: 'solid', d: 'M0 0h13v13h-13z' }, g));
+    return v => cards.forEach((c, i) => {
+      const k = settle(part(v, i * .12, i * .12 + .64));
+      c.setAttribute('transform', `translate(${from[i][0] + (to[i][0] - from[i][0]) * k} ${from[i][1] + (to[i][1] - from[i][1]) * k})`);
+    });
+  }
+};
+
+/* ---------- Drawing ---------- */
+let L, boxes = {}, active = null, running = false;
+const at = z => L.eye / (L.eye + z);
+const pt = (x, y, z) => [x * at(z), y * at(z)];
+
+function drawCabinet() {
+  const { w, h, wall, foot, shelf, board, depth: d } = L, g = el('g', { 'aria-hidden': 'true' }, svg);
+  const W = w + wall, k = at(d);
+  // Carcass: two sides running down to the ground, a top, a lower shelf.
+  el('path', { class: 'solid', d: `M${-W} ${-h - wall}H${W}V${h + foot}H${w}V${h + board}H${-w}V${h + foot}H${-W}Z` }, g);
+  el('path', { class: 'line', d: `M${-w} ${h}V${-h}H${w}V${h}Z` }, g);
+  // Back wall.
+  el('path', { class: 'line', d: `M${-w * k} ${-h * k}H${w * k}V${h * k}H${-w * k}Z` }, g);
+  // Corners of ceiling, walls and floor, and where the upper shelf meets the walls.
+  let lines = '';
+  for (const s of [-1, 1]) for (const y of [-h, shelf, h]) lines += poly([pt(s * w, y, 0), pt(s * w, y, d)]);
+  // Upper shelf: its top, then its front edge, which hides what is behind it.
+  el('path', { class: 'face', d: poly([pt(-w, shelf, 0), pt(-w, shelf, d), pt(w, shelf, d), pt(w, shelf, 0)]) + 'Z' }, g);
+  el('path', { class: 'line', d: lines + `M${-w * k} ${shelf * k}H${w * k}` }, g);
+  el('path', { class: 'solid', d: `M${-w} ${shelf}H${w}V${shelf + board}H${-w}Z` }, g);
+}
+
+/* Which faces of a solid can be seen from the middle. */
+const inner = o => o.x + o.w < 0 ? o.x + o.w : o.x > 0 ? o.x : null;
+const outer = o => o.x + o.w < 0 ? o.x : o.x + o.w;
+
+function drawBlock(o) {
+  const g = el('g', { 'aria-hidden': 'true' }, svg), z = o.z, b = o.z + o.d, x = inner(o), r = o.x + o.w;
+  if (o.top > 0) el('path', { class: 'block', d: poly([pt(o.x, o.top, z), pt(o.x, o.top, b), pt(r, o.top, b), pt(r, o.top, z)]) + 'Z' }, g);
+  if (x !== null) el('path', { class: 'block', d: poly([pt(x, o.top, z), pt(x, o.top, b), pt(x, o.base, b), pt(x, o.base, z)]) + 'Z' }, g);
+  el('path', { class: 'block', d: poly([pt(o.x, o.top, z), pt(r, o.top, z), pt(r, o.base, z), pt(o.x, o.base, z)]) + 'Z' }, g);
+}
+
+function drawBox(o) {
+  const name = o.box, x = inner(o), mid = o.x + o.w / 2;
+  const g = el('g', { class: 'box', role: 'button', tabindex: 0, 'aria-expanded': 'false', 'aria-label': name, 'data-box': name }, svg);
+  const mouth = el('path', { class: 'face' }, g), mouthLine = el('path', { class: 'dash' }, g);
+  const sheets = [];
+  for (let i = SHEETS - 1; i >= 0; i--) {             // back sheet first
+    const s = el('g', {}, g), shift = [0, 2, -2, 1][i], pad = L.gap;
+    sheets[i] = { g: s, i, rect: el('rect', { class: 'solid', x: o.x + pad + shift, width: o.w - 2 * pad }, s) };
+  }
+  const artAt = el('g', {}, sheets[0].g), art = ART[name](el('g', { transform: `scale(${L.art})` }, artAt));
+  const side = el('path', { class: 'face' }, g), sideLine = el('path', { class: 'dash' }, g);
+  const front = el('g', {}, g);
+  el('rect', { class: 'solid front', x: o.x, y: o.top, width: o.w, height: o.h }, front);
+  const fs = L.label, pw = Math.min(o.w - fs, fs * (name.length * .5 + 1.7)), ph = fs * 1.7, py = o.top + Math.min(o.h * .2, fs * 1.5);
+  el('rect', { class: 'line', x: mid - pw / 2, y: py, width: pw, height: ph }, front);
+  el('text', { x: mid, y: py + ph / 2 + fs * .33, 'font-size': fs, 'text-anchor': 'middle' }, front).textContent = name;
+  el('path', { class: 'line', d: `M${mid - fs * .7} ${o.top + o.h * .8}h${fs * 1.4}` }, front);
+
+  const val = v => ({ v, from: v, to: v, t0: 0, dur: 0 });
+  const b = {
+    g, name, slide: val(0), rise: sheets.map(() => val(0)), art: val(0),
+    all() { return [b.slide, ...b.rise, b.art]; },
+    paint() {
+      const z = o.z + (L.out - o.z) * b.slide.v, far = o.z + o.d;
+      front.setAttribute('transform', `scale(${at(z)})`);
+      // Edges run from the fixed far end to the moving front, so dashes are added at the front.
+      if (o.top > 0) {
+        const y = outer(o);
+        const xs = x === null ? [o.x, o.x + o.w] : [y, x];
+        mouth.setAttribute('d', poly([pt(xs[0], o.top, z), pt(xs[0], o.top, far), pt(xs[1], o.top, far), pt(xs[1], o.top, z)]) + 'Z');
+        mouthLine.setAttribute('d', poly([pt(xs[0], o.top, far), pt(xs[0], o.top, z)]) + poly([pt(xs[0], o.top, far), pt(xs[1], o.top, far)])
+          + (x === null ? poly([pt(xs[1], o.top, far), pt(xs[1], o.top, z)]) : ''));
+      }
+      if (x !== null) {
+        side.setAttribute('d', poly([pt(x, o.top, z), pt(x, o.top, far), pt(x, o.base, far), pt(x, o.base, z)]) + 'Z');
+        sideLine.setAttribute('d', poly([pt(x, o.top, far), pt(x, o.top, z)]) + poly([pt(x, o.base, far), pt(x, o.base, z)]) + poly([pt(x, o.top, far), pt(x, o.base, far)]));
+      }
+      for (const s of sheets) {
+        const low = o.top + 18, y = low - (18 + L.rise + s.i * L.step) * b.rise[s.i].v;
+        s.g.setAttribute('transform', `scale(${at(z + L.gap * (s.i + 1))})`);
+        s.rect.setAttribute('y', y); s.rect.setAttribute('height', o.base - y);
+        if (!s.i) artAt.setAttribute('transform', `translate(${mid} ${y + L.rise * .09})`);
+      }
+      art(b.art.v);
+    }
+  };
+  b.paint();
+  boxes[name] = b;
+
+  g.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') open(name); });
+  g.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') close(name); });
+  g.addEventListener('click', () => { touch && active === name ? close(name) : open(name); });
+  g.addEventListener('focus', () => { if (performance.now() - pressed > 700) open(name); });
+  g.addEventListener('blur', () => close(name));
+  g.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(name); }
+  });
+}
+
+/* ---------- Opening and closing ---------- */
+const go = (a, to, delay, dur) => { a.from = a.v; a.to = to; a.t0 = performance.now() + delay; a.dur = dur; };
+
+function open(name) {
+  if (active === name) return;
+  if (active) close(active);
+  active = name;
+  const b = boxes[name];
+  svg.classList.add('open'); b.g.classList.add('active'); b.g.setAttribute('aria-expanded', 'true');
+  go(b.slide, 1, 0, 600);
+  // Back sheet first, front sheet last, then the small thing on it.
+  b.rise.forEach((r, i) => go(r, 1, 170 + (SHEETS - 1 - i) * 95, 420));
+  go(b.art, 1, 170 + (SHEETS - 1) * 95 + 420, 750);
+  run();
+}
+function close(name) {
+  if (active !== name) return;
+  active = null;
+  const b = boxes[name];
+  svg.classList.remove('open'); b.g.classList.remove('active'); b.g.setAttribute('aria-expanded', 'false');
+  go(b.slide, 0, 0, 600);
+  b.rise.forEach((r, i) => go(r, 0, i * 30, 340));
+  go(b.art, b.art.v, 0, 0);                            // keep the drawing while it sinks
+  run();
+}
+function run() {
+  if (calm.matches) {
+    for (const b of Object.values(boxes)) { for (const a of b.all()) a.v = a.to; if (b.name !== active) go(b.art, b.art.v = 0, 0, 0); b.paint(); }
+    return;
+  }
+  if (!running) { running = true; requestAnimationFrame(frame); }
+}
+function frame(now) {
+  let more = false;
+  for (const b of Object.values(boxes)) {
+    let moved = false;
+    for (const a of b.all()) {
+      if (a.v === a.to) continue;
+      const t = a.dur ? clamp((now - a.t0) / a.dur) : 1;
+      a.v = t === 1 ? a.to : a.from + (a.to - a.from) * (a === b.art ? t : settle(t));
+      moved = true;
+      if (a.v !== a.to) more = true;
+    }
+    if (b.name !== active && b.art.v && !b.rise[0].v) { go(b.art, b.art.v = 0, 0, 0); moved = true; }
+    if (moved) b.paint();
+  }
+  if (more) requestAnimationFrame(frame); else running = false;
+}
+
+/* ---------- The rabbit ---------- */
+function drawRabbit(o) {
+  const g = el('g', { class: 'rabbit', role: 'button', tabindex: 0, 'aria-label': 'Rabbit, make it hop' }, svg);
+  const k = o.w / 100 * at(o.z), [x, y] = pt(o.x, o.base, o.z);
+  el('rect', { class: 'hit', x: x - 4, y: y - 74 * k, width: o.w * at(o.z) + 8, height: 74 * k + 2 }, g);
+  const hop = el('g', {}, g), r = el('g', { transform: `translate(${x} ${y}) scale(${k}) translate(0 -70)` }, hop);
+  // far ear, far foreleg, body, then thigh and eye
+  el('path', { class: 'solid body', d: 'M80 19C78 11 72 3 64-1C63 7 68 15 75 21Z' }, r);
+  el('path', { class: 'solid body', d: 'M74 40C82 41 90 43 97 47C100 49 99 52 96 52C88 51 78 50 70 46Z' }, r);
+  el('path', { class: 'solid body', d: 'M98 27C97 21 91 17 84 17C77 10 66 5 55 6C59 13 67 19 75 22C70 25 64 25 58 24C43 20 27 24 20 36C16 31 9 32 9 37C9 42 14 44 18 42C18 48 14 53 8 57C3 61 0 65 1 69C4 71 8 70 11 67C16 62 24 60 31 57C37 55 41 52 44 48C52 51 60 50 66 47C72 51 79 56 86 61C89 63 92 61 91 58C87 51 82 45 79 39C83 37 87 36 91 35C95 34 99 31 98 27Z' }, r);
+  el('path', { class: 'line', d: 'M44 48C47 41 42 34 34 35' }, r);
+  el('circle', { class: 'ink', cx: 88, cy: 25, r: 1.7 }, r);
+
+  let hopping = false;
+  const big = o.w * 1.15 * at(o.z), small = big * .24;
+  const hops = [[big, 560], [small, 270], [small, 270]];  // once high, then two small ones
+  const jump = () => {
+    if (hopping) return;
+    hopping = true;
+    if (calm.matches) {                                   // answer without moving
+      g.classList.add('pressed');
+      setTimeout(() => { g.classList.remove('pressed'); hopping = false; }, 350);
+      return;
+    }
+    const t0 = performance.now();
+    requestAnimationFrame(function step(now) {
+      let t = Math.max(0, now - t0), i = 0;
+      while (i < hops.length && t >= hops[i][1]) t -= hops[i++][1];
+      if (i === hops.length) { hop.removeAttribute('transform'); hopping = false; return; }
+      const u = t / hops[i][1];
+      hop.setAttribute('transform', `translate(0 ${-4 * hops[i][0] * u * (1 - u)})`);
+      requestAnimationFrame(step);
+    });
+  };
+  g.addEventListener('click', jump);
+  g.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) jump(); }
+  });
+}
+
+/* ---------- Set the shelves ---------- */
+function build() {
+  L = tall.matches ? TALL : WIDE;
+  svg.replaceChildren(); svg.classList.remove('open'); boxes = {}; active = null;
+  svg.setAttribute('viewBox', L.view.join(' '));
+  svg.style.setProperty('--ratio', L.view[2] / L.view[3]);
+  svg.style.setProperty('--min-h', L.minH + 'px');
+  drawCabinet();
+  for (const item of L.items) {
+    const o = { ...item };
+    o.base = (o.on ? L.h : L.shelf) - (o.up || 0);
+    o.top = o.base - o.h;
+    (o.box ? drawBox : o.rabbit ? drawRabbit : drawBlock)(o);
+  }
+}
+let touch = false, pressed = -1e9;
+addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; pressed = performance.now(); }, true);
+addEventListener('pointerup', e => {                    // a tap elsewhere puts the box back
+  if (e.pointerType === 'touch' && active && !e.target.closest('.box')) close(active);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && active) close(active); });
+tall.addEventListener('change', build);
+build();
+
+/* ---------- Search: Enter opens the box that fits ---------- */
+const q = document.getElementById('q'), note = document.getElementById('note');
+q.addEventListener('input', () => { note.textContent = ''; if (active) close(active); });
+document.getElementById('search').addEventListener('submit', e => {
+  e.preventDefault();
+  const words = q.value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  if (!words.length) { q.focus(); return; }
+  let best = null, top = 0;
+  for (const name of ORDER) {
+    const keys = INDEX[name].split(' ');
+    let score = 0;
+    for (const w of words) if (w.length > 1) {
+      if (name.toLowerCase().startsWith(w)) score += 3;
+      else if (keys.some(k => k === w || k + 's' === w)) score += 2;
+      else if (w.length > 2 && keys.some(k => k.startsWith(w))) score += 1;
+    }
+    if (score > top) { top = score; best = name; }
+  }
+  if (best) { note.textContent = `Look in ${best}.`; if (touch) q.blur(); open(best); }
+  else { note.textContent = 'Nothing on the shelves for that.'; if (active) close(active); }
+});
+})();
+</script>
+</body>
+</html>

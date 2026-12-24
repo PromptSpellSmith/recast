@@ -1,0 +1,10 @@
+{ "url": "https://help.x.com/en", "root": "svg[viewBox='0 0 982 450']", "from": [0.5, 0.62],
+  "stops": [
+    { "name": "rest", "at": [0.5, 0.5], "hold": 500 },
+    { "name": "rules", "at": [0.2, 0.43], "hold": 1500 },
+    { "name": "account", "at": [0.64, 0.33], "hold": 1300 },
+    { "name": "business", "at": [0.86, 0.9], "hold": 1500 },
+    { "name": "safety", "at": [0.475, 0.8], "hold": 1500 },
+    { "name": "using", "at": [0.22, 0.93], "hold": 1500 },
+    { "name": "the X", "at": [0.828, 0.43], "hold": 1300, "click": true },
+    { "name": "rest", "at": [0.5, 0.5], "hold": 700 } ] }

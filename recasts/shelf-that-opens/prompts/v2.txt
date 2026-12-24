@@ -1,0 +1,11 @@
+Build a page for Prompt Spellsmith, a library of AI prompts. The main thing on it is an open cabinet that I explore with the cursor.
+
+Draw the cabinet from the front, with two shelves. Use thin black lines on white and one light gray, with no shadows, gradients or rounded corners. I look straight into it, so I can see its side walls, ceiling and back wall. On the shelves stand five boxes of paper files, labelled Spells, Words, Skills, Picks and Collections. Plain blocks of different heights stand between them. Edges that would be hidden are dashed.
+
+Nothing moves until the cursor is over a box. Then that box slides out of the cabinet toward me, like a drawer. Its front comes closer and gets bigger while its back stays where it was, so the dashed sides between them stretch. The papers inside rise one after another. Everything I'm not pointing at fades back. When I leave, the box slides back in.
+
+One small object on the shelf is a leaping rabbit, our mark. When I press it, it hops.
+
+Above the cabinet, put a short greeting and a search field. Keep everything else quiet.
+
+Make it one self-contained index.html in this folder. No libraries, no build step.

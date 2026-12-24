@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Spellsmith</title>
+<meta name="description" content="A library of AI prompts, kept in five boxes.">
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #000; --paper: #fff; --gray: #d6d6d6; --sw: 1.2; }
+  * { box-sizing: border-box; border-radius: 0; }
+  html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100svh;
+    display: grid; place-content: center; justify-items: center;
+    padding: 24px 0;
+    font: 400 17px/1.4 "Gill Sans", "Gill Sans Nova", Optima, Candara, "Noto Sans", sans-serif;
+  }
+  /* The sheet is as wide as the drawing; the header lines up with the cabinet's edges. */
+  main { width: min(calc(100vw - 32px), max(660px, calc((100svh - 160px) * 1.77)), 1500px); }
+  header {
+    display: grid; grid-template-columns: 1fr minmax(240px, 25%); align-items: end; gap: 0 32px;
+    padding: 0 3.42%;
+  }
+  h1 { margin: 0; font-size: clamp(24px, 2.3vw, 34px); font-weight: 400; line-height: 1.15; }
+  form { margin: 0; }
+  input {
+    display: block; width: 100%; height: 44px; padding: 0 12px;
+    font: inherit; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--ink); -webkit-appearance: none; appearance: none;
+  }
+  input::placeholder { color: var(--ink); opacity: 1; }
+  input::-webkit-search-decoration, input::-webkit-search-cancel-button { display: none; }
+  input:focus { outline: 1px solid var(--ink); outline-offset: 0; }
+  #found { grid-column: 1 / -1; height: 24px; margin: 6px 0 0; font-size: 15px; line-height: 24px;
+    text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #stage { position: relative; }
+  svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  svg * { stroke-width: var(--sw); stroke-linejoin: miter; }
+  .l { stroke: var(--ink); fill: none; }
+  .f { stroke: var(--ink); fill: var(--paper); }
+  .g { stroke: var(--ink); fill: var(--gray); }
+  .w { stroke: none; fill: var(--paper); }
+  .d { stroke: var(--ink); fill: none; stroke-dasharray: var(--dash); }
+  .t { stroke: none; fill: var(--ink); }
+  .hit { stroke: none; fill: transparent; pointer-events: all; }
+  .box .f, .box .l, .box .d { transition: stroke .25s; }
+  .box .t { transition: fill .25s; }
+  .box.pale .f, .box.pale .l, .box.pale .d { stroke: var(--gray); }
+  .box.pale .t { fill: var(--gray); }
+  .ring { visibility: hidden; }
+  .focus .ring { visibility: visible; }
+  #rabbit { cursor: pointer; }
+  #rabbit.lit .f { fill: var(--gray); }
+
+  /* Real buttons, in reading order, for keyboard and screen readers. The pointer talks to the drawing. */
+  #keys button { position: absolute; margin: 0; padding: 0; border: 0; background: none; opacity: 0;
+    pointer-events: none; font-size: 12px; }
+
+  @media (max-width: 719px) {
+    body { place-content: start center; padding: 24px 0; }
+    main { width: min(calc(100vw - 16px), 460px); }
+    header { grid-template-columns: 1fr; gap: 14px; padding: 0 4.3%; }
+    h1 { font-size: min(23px, 6vw); }
+    #found { margin: -10px 0 0; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Welcome to Prompt Spellsmith.</h1>
+    <form role="search">
+      <input id="q" type="search" placeholder="Search prompts" aria-label="Search prompts" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    </form>
+    <p id="found" role="status"></p>
+  </header>
+  <div id="stage">
+    <svg id="art" aria-hidden="true" focusable="false"></svg>
+    <div id="keys" role="group" aria-label="Cabinet"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- What is in the boxes (used by the search) ---------- */
+  const LIBRARY = {
+    Spells: ['Turn notes into a plan', 'Explain it to a child', 'Summon ten ideas', 'Find the hidden flaw'],
+    Words: ['Rewrite it plainly', 'Name this thing', 'Open a story', 'Soften a hard email'],
+    Skills: ['Review my code', 'Practise an interview', 'Learn a language daily', 'Read a spreadsheet'],
+    Picks: ['Summarise a long read', 'Decide between two options', 'Prepare a meeting'],
+    Collections: ['Starting a business', 'Teaching a class', 'Planning a trip', 'Writing a book']
+  };
+  const NAMES = Object.keys(LIBRARY);
+
+  /* ---------- Two cabinets. Units are drawing units; z runs away from the viewer. ----------
+     w,h outer size · t board thickness · shelf top of the middle board · eye distance · depth
+     items: up = upper shelf, x, w, h, on = height of the block it stands on */
+  const WIDE = {
+    w: 1200, h: 640, m: 44, t: 12, shelf: 376, eye: 900, depth: 335,
+    rest: 30, open: -58, far: 265, font: 21, dash: '6 5', mark: 1, rise: [58, 9], peek: [6, 6], inset: 11, gap: 9, fan: 3,
+    blocks: [
+      { up: 1, x: 318, w: 222, h: 32, z: [16, 290] },
+      { up: 1, x: 800, w: 44, h: 96, z: [60, 150] },
+      { up: 1, x: 1112, w: 52, h: 178, z: [70, 200] },
+      { up: 0, x: 56, w: 92, h: 128, z: [50, 190] },
+      { up: 0, x: 232, w: 206, h: 38, z: [16, 290] },
+      { up: 0, x: 1052, w: 100, h: 54, z: [40, 180] }
+    ],
+    boxes: {
+      Spells: { up: 1, x: 84, w: 160, h: 196 },
+      Words: { up: 1, x: 346, w: 164, h: 118, on: 32 },
+      Skills: { up: 1, x: 876, w: 190, h: 146 },
+      Picks: { up: 0, x: 258, w: 132, h: 98, on: 38 },
+      Collections: { up: 0, x: 716, w: 262, h: 126 }
+    },
+    rabbit: { x: 630, z: 70, size: .92, hop: [104, 30, 15] }
+  };
+  const TALL = {
+    w: 340, h: 600, m: 16, t: 8, shelf: 340, eye: 440, depth: 165,
+    rest: 14, open: -28, far: 130, font: 14, dash: '4 3.5', mark: .58, rise: [42, 7], peek: [4, 5], inset: 8, gap: 4.5, fan: 2.3,
+    blocks: [
+      { up: 1, x: 214, w: 104, h: 24, z: [8, 142] },
+      { up: 1, x: 114, w: 18, h: 62, z: [20, 110] },
+      { up: 0, x: 88, w: 90, h: 34, z: [8, 142] }
+    ],
+    boxes: {
+      Spells: { up: 1, x: 24, w: 84, h: 150 },
+      Words: { up: 1, x: 228, w: 78, h: 92, on: 24 },
+      Skills: { up: 0, x: 18, w: 60, h: 112 },
+      Picks: { up: 0, x: 93, w: 54, h: 66, on: 34 },
+      Collections: { up: 0, x: 220, w: 102, h: 90 }
+    },
+    rabbit: { x: 152, z: 36, size: .52, hop: [66, 20, 10] }
+  };
+
+  const RABBIT = {
+    ear: 'M79 15C77 5 69 -4 60 -8C60 0 66 10 74 17',
+    body: 'M98 25C97 19 92 14 85 13C79 5 66 0 54 2C58 10 67 16 75 19C66 22 57 19 47 19C32 19 20 26 15 37'
+        + 'C10 32 3 36 6 42C8 45 11 45 13 44C13 52 9 57 3 62L-6 69C-8 72 -5 74 -2 73L14 65C22 61 29 58 36 52'
+        + 'C44 53 52 52 59 49C68 54 79 56 90 55C94 55 94 50 90 50C83 49 77 46 73 42C79 40 83 37 85 33C91 33 97 31 98 25Z',
+    leg: 'M36 52C41 45 38 36 30 35'
+  };
+
+  /* ---------- Small helpers ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = id => document.getElementById(id);
+  const svg = $('art'), keys = $('keys'), input = $('q'), found = $('found');
+  const make = (tag, cls, parent, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    if (cls) n.setAttribute('class', cls);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const set = (n, k, v) => n.setAttribute(k, v);
+  const r = v => Math.round(v * 100) / 100;
+  const poly = pts => 'M' + pts.map(p => r(p[0]) + ' ' + r(p[1])).join('L') + 'Z';
+  const seg = (a, b) => `M${r(a[0])} ${r(a[1])}L${r(b[0])} ${r(b[1])}`;
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const settle = t => 1 - Math.pow(1 - t, 4);            // fast start, soft landing, no overshoot
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const narrow = matchMedia('(max-width: 719px)');
+
+  let L, boxes = {}, rabbit, open = null, matches = null;
+
+  /* One vanishing point: the middle of the cabinet. */
+  const scaleAt = z => L.eye / (L.eye + z);
+  const P = (x, y, z) => {
+    const s = scaleAt(z), cx = L.w / 2, cy = L.h / 2;
+    return [L.m + cx + (x - cx) * s, L.m + cy + (y - cy) * s];
+  };
+  const place = (n, x, y, z) => {
+    const p = P(x, y, z);
+    set(n, 'transform', `translate(${r(p[0])} ${r(p[1])}) scale(${scaleAt(z).toFixed(4)})`);
+  };
+
+  /* ---------- The one small thing on each front paper. t runs 0 to 1. ---------- */
+  const drawn = (n, len) => {
+    set(n, 'stroke-dasharray', len);
+    return t => { set(n, 'stroke-dashoffset', r(len * (1 - t))); n.style.visibility = t > 0 ? '' : 'hidden'; };
+  };
+  const MARKS = {
+    Spells(g) {                                            // a spark goes off
+      const rays = [...Array(8)].map(() => make('path', 'l', g));
+      return t => rays.forEach((n, i) => {
+        const a = i * Math.PI / 4, e = settle(clamp(t * 1.5 - (i % 2) * .5)), R = i % 2 ? 11 : 20;
+        n.style.visibility = e > 0 ? '' : 'hidden';
+        set(n, 'd', seg([Math.cos(a) * 4, Math.sin(a) * 4], [Math.cos(a) * (4 + (R - 4) * e), Math.sin(a) * (4 + (R - 4) * e)]));
+      });
+    },
+    Words(g) {                                             // a word is typed
+      const word = 'Hello', text = make('text', 't', g, { x: -27, y: 8, 'font-size': 24 });
+      const caret = make('path', 'l', g);
+      return t => {
+        text.textContent = word.slice(0, Math.floor(t * word.length + .001));
+        const x = -24 + (text.textContent ? text.getComputedTextLength() : 0);
+        set(caret, 'd', `M${r(x)} -13V13`);
+      };
+    },
+    Skills(g) {                                            // steps climb
+      return drawn(make('path', 'l', g, { d: 'M-26 16H-14V8H-2V0H10V-8H22V-16H30' }), 88);
+    },
+    Picks(g) {                                             // one of three is circled
+      for (const x of [-20, 0, 20]) make('path', 'l', g, { d: `M${x - 4} -4h8v8h-8z` });
+      return drawn(make('path', 'l', g, { d: 'M4 -12C-6 -15 -12 -7 -11 1C-10 9 -2 13 5 11C12 9 13 -1 10 -7C8 -11 3 -13 -3 -12' }), 78);
+    },
+    Collections(g) {                                       // loose cards gather into a set
+      const from = [[-62, -9, -18], [-24, 6, 24], [30, -8, 14], [64, 7, -26]], to = [[-8, -8], [-8, 8], [8, -8], [8, 8]];
+      const cards = from.map(() => make('path', 'f', g, { d: 'M-6 -6h12v12h-12z' }));
+      return t => cards.forEach((n, i) => {
+        const e = settle(clamp(t * 1.4 - i * .13)), k = 1 - e, f = from[i];
+        set(n, 'transform', `translate(${r(f[0] * k + to[i][0] * e)} ${r(f[1] * k + to[i][1] * e)}) rotate(${r(f[2] * k)})`);
+      });
+    }
+  };
+
+  /* ---------- Building ---------- */
+  function build() {
+    L = narrow.matches ? TALL : WIDE;
+    open = null; boxes = {}; tweens.clear();
+    svg.textContent = ''; keys.textContent = '';
+    set(svg, 'viewBox', `0 0 ${L.w + 2 * L.m} ${L.h + 2 * L.m}`);
+    svg.style.setProperty('--dash', L.dash);
+
+    const { w, h, t, depth: z, shelf } = L, a = t, b = w - t, c = t, d = h - t;
+    const line = (...pts) => make('path', 'l', svg, { d: seg(P(...pts[0]), P(...pts[1])) });
+
+    // Outer case, opening, back wall, and the four edges that run to it.
+    make('path', 'f', svg, { d: poly([P(0, 0, 0), P(w, 0, 0), P(w, h, 0), P(0, h, 0)]) });
+    make('path', 'f', svg, { d: poly([P(a, c, 0), P(b, c, 0), P(b, d, 0), P(a, d, 0)]) });
+    make('path', 'l', svg, { d: poly([P(a, c, z), P(b, c, z), P(b, d, z), P(a, d, z)]) });
+    for (const x of [a, b]) for (const y of [c, d]) line([x, y, 0], [x, y, z]);
+
+    // Lower shelf, middle board, upper shelf. Things further from the middle are drawn first.
+    addItems(0, d);
+    make('path', 'f', svg, { d: poly([P(a, shelf, 0), P(b, shelf, 0), P(b, shelf, z), P(a, shelf, z)]) });
+    make('path', 'f', svg, { d: poly([P(a, shelf, 0), P(b, shelf, 0), P(b, shelf + t, 0), P(a, shelf + t, 0)]) });
+    addItems(1, shelf);
+
+    for (const n of ['Spells', 'Words', 'rabbit', 'Skills', 'Picks', 'Collections']) addKey(n);
+    fit(); paint();
+  }
+
+  function addItems(up, floor) {
+    const off = o => Math.max(0, o.x - L.w / 2, L.w / 2 - o.x - o.w);
+    const list = [];
+    for (const k of L.blocks) if (k.up === up) list.push({ far: off(k), add: () => addBlock(k, floor) });
+    for (const n of NAMES) {
+      const o = L.boxes[n];
+      if (o.up !== up) continue;
+      const base = o.on && L.blocks.find(k => k.up === up && k.x <= o.x && k.x + k.w >= o.x + o.w);
+      list.push({ far: off(base || o), add: () => addBox(n, o, floor - (o.on || 0)) });
+    }
+    if (up) list.push({ far: 0, add: () => addRabbit(floor) });
+    list.sort((p, q) => q.far - p.far).forEach(i => i.add());
+  }
+
+  function addBlock(k, floor) {
+    const [z0, z1] = k.z, x0 = k.x, x1 = k.x + k.w, y0 = floor - k.h, cx = L.w / 2;
+    const inner = x1 < cx ? x1 : x0 > cx ? x0 : null;
+    if (y0 > L.h / 2) make('path', 'g', svg, { d: poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)]) });
+    if (inner !== null) make('path', 'g', svg, { d: poly([P(inner, y0, z0), P(inner, y0, z1), P(inner, floor, z1), P(inner, floor, z0)]) });
+    make('path', 'g', svg, { d: poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, floor, z0), P(x0, floor, z0)]) });
+  }
+
+  function addBox(name, o, floor) {
+    const g = make('g', 'box', svg, { 'data-box': name });
+    const b = { name, g, x: o.x, w: o.w, h: o.h, y: floor - o.h, floor, slide: { v: 0 }, mark: { v: 0 }, sheets: [] };
+    const cx = L.w / 2;
+    b.inner = b.x + b.w < cx ? b.x + b.w : b.x;
+    b.outer = b.inner === b.x ? b.x + b.w : b.x;
+
+    // Where the box stands at rest always counts as the box, so it never slips from under the cursor.
+    const [p, q] = [P(b.x, b.y, L.rest), P(b.x + b.w, floor, L.rest)];
+    b.at = [p[0], p[1], q[0] - p[0], q[1] - p[1]];
+    make('path', 'hit', g, { d: poly([p, [q[0], p[1]], q, [p[0], q[1]]]) });
+
+    if (b.y > L.h / 2) { b.topFill = make('path', 'w', g); b.topLine = make('path', 'd', g); }
+    for (let i = 3; i >= 0; i--) {                         // back sheet first
+      const s = make('g', '', g), rect = make('rect', 'f', s, { width: o.w - 2 * L.inset });
+      b.sheets[i] = { v: 0, n: s, rect };
+      if (!i) {
+        const m = make('g', '', s, { transform: `translate(${o.w / 2 - L.inset} ${L.rise[0] / 2}) scale(${L.mark})` });
+        b.play = MARKS[name](m);
+      }
+    }
+    b.sideFill = make('path', 'w', g); b.sideLine = make('path', 'd', g);
+
+    b.front = make('g', '', g);
+    make('rect', 'f', b.front, { width: o.w, height: o.h });
+    const i = L.font * .24;
+    make('rect', 'l ring', b.front, { x: i, y: i, width: o.w - 2 * i, height: o.h - 2 * i });
+    const ty = Math.min(o.h * .5, L.font * 2.6);
+    const text = make('text', 't', b.front, { x: o.w / 2, y: ty + L.font * .34, 'text-anchor': 'middle', 'font-size': L.font });
+    text.textContent = name;
+    const pw = Math.min(o.w - 4 * i, text.getComputedTextLength() + L.font * 1.3), ph = L.font * 1.7;
+    make('rect', 'l', b.front, { x: r((o.w - pw) / 2), y: r(ty - ph / 2), width: r(pw), height: r(ph) });
+
+    g.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(name); });
+    g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && open === name) show(null); });
+    g.addEventListener('click', () => { if (touch) show(open === name ? null : name); });
+    boxes[name] = b;
+    b.play(0); draw(b);
+  }
+
+  /* Front and papers move together; the far end never does. */
+  function draw(b) {
+    const z = L.rest + (L.open - L.rest) * b.slide.v, far = L.far, { inner: i, outer: o, y, floor } = b;
+    if (b.topFill) {
+      set(b.topFill, 'd', poly([P(o, y, z), P(i, y, z), P(i, y, far), P(o, y, far)]));
+      set(b.topLine, 'd', seg(P(o, y, far), P(o, y, z)) + seg(P(o, y, far), P(i, y, far)));
+    }
+    b.sheets.forEach((s, n) => {
+      const low = L.peek[0] + n * L.peek[1], high = L.rise[0] + n * L.rise[1], up = low + (high - low) * s.v;
+      place(s.n, b.x + L.inset + n * L.fan * Math.sign(i - o), y - up, z + (n + 1) * L.gap);
+      set(s.rect, 'height', r(up + b.h - 6));
+    });
+    // Drawn from the far end, so the dashes hold still and new ones appear at the front.
+    set(b.sideFill, 'd', poly([P(i, y, z), P(i, y, far), P(i, floor, far), P(i, floor, z)]));
+    set(b.sideLine, 'd', seg(P(i, y, far), P(i, y, z)) + seg(P(i, floor, far), P(i, floor, z)) + seg(P(i, y, far), P(i, floor, far)));
+    place(b.front, b.x, y, z);
+  }
+
+  function addRabbit(floor) {
+    const o = L.rabbit, k = o.size, g = make('g', '', svg, { id: 'rabbit' });
+    const p = P(o.x, floor, o.z), s = scaleAt(o.z) * k;
+    const at = [p[0] - 14 * s, p[1] - 90 * s, 122 * s, 98 * s];
+    make('rect', 'hit', g, { x: r(at[0]), y: r(at[1]), width: r(at[2]), height: r(at[3]) });
+    const fig = make('g', '', g);
+    make('path', 'f', fig, { d: RABBIT.ear });
+    make('path', 'f', fig, { d: RABBIT.body });
+    make('path', 'l', fig, { d: RABBIT.leg });
+    make('circle', 't', fig, { cx: 87, cy: 21, r: 1.7 });
+    fig.style.setProperty('--sw', `calc(var(--line) / ${s.toFixed(3)})`);
+    const ring = make('rect', 'l ring', g, { x: r(at[0]), y: r(at[1]), width: r(at[2]), height: r(at[3]) });
+    rabbit = { g, at, ring, start: 0, pose(up, tilt) {
+      set(fig, 'transform', `translate(${r(p[0])} ${r(p[1] - up * scaleAt(o.z))}) scale(${s.toFixed(4)}) rotate(${r(tilt)} 46 36) translate(0 -73.4)`);
+    } };
+    rabbit.pose(0, 0);
+    g.addEventListener('click', hop);
+  }
+
+  function addKey(name) {
+    const isBox = name !== 'rabbit', o = isBox ? boxes[name] : rabbit, k = document.createElement('button');
+    const W = L.w + 2 * L.m, H = L.h + 2 * L.m, [x, y, w, h] = o.at;
+    k.type = 'button';
+    k.setAttribute('aria-label', isBox ? `${name} box` : 'Make the rabbit hop');
+    k.style.cssText = `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%`;
+    if (isBox) k.setAttribute('aria-expanded', 'false');
+    k.addEventListener('focus', () => { o.g.classList.add('focus'); if (isBox) show(name); });
+    k.addEventListener('blur', () => { o.g.classList.remove('focus'); if (isBox && open === name) show(null); });
+    k.addEventListener('click', () => isBox ? show(open === name ? null : name) : hop());
+    o.key = k;
+    keys.appendChild(k);
+  }
+
+  /* ---------- Motion ---------- */
+  const tweens = new Map();                                // part -> { from, to, start, dur, ease }
+  let frame = 0;
+  const run = () => { if (!frame) frame = requestAnimationFrame(tick); };
+  function go(b, part, to, delay, dur, ease = settle) {
+    if (calm.matches) { tweens.delete(part); part.v = to; return; }
+    tweens.set(part, { b, from: part.v, to, start: performance.now() + delay, dur, ease });
+  }
+  function tick(now) {
+    frame = 0;
+    const dirty = new Set();
+    for (const [part, w] of tweens) {
+      const t = clamp((now - w.start) / w.dur);
+      if (now >= w.start) { part.v = w.from + (w.to - w.from) * w.ease(t); dirty.add(w.b); }
+      if (t === 1) { part.v = w.to; tweens.delete(part); }
+    }
+    dirty.forEach(b => { draw(b); b.play(b.mark.v); });
+    if (rabbit.start) hopFrame(now);
+    if (tweens.size || rabbit.start) run();
+  }
+
+  function show(name) {
+    if (name === open) return;
+    const was = boxes[open], is = boxes[name];
+    open = name;
+    if (was) {
+      was.key.setAttribute('aria-expanded', 'false');
+      go(was, was.mark, 0, 0, 160, t => t);
+      was.sheets.forEach((s, n) => go(was, s, 0, n * 30, 380));
+      go(was, was.slide, 0, 60, 600);
+      if (calm.matches) { draw(was); was.play(0); }
+    }
+    if (is) {
+      is.key.setAttribute('aria-expanded', 'true');
+      go(is, is.slide, 1, 0, 600);
+      is.sheets.forEach((s, n) => go(is, s, 1, 160 + (3 - n) * 85, 420));   // back sheet first, front sheet last
+      go(is, is.mark, 1, 160 + 3 * 85 + 420, 700, t => t);
+      if (calm.matches) { draw(is); is.play(1); }
+    }
+    paint(); run();
+  }
+
+  /* An open box pales the other four; with none open, a search pales the boxes without a match. */
+  function paint() {
+    for (const n of NAMES) {
+      const pale = open ? n !== open : !!(matches && matches.length && !matches.some(m => m.box === n));
+      boxes[n].g.classList.toggle('pale', pale);
+    }
+  }
+
+  const HOPS = [560, 300, 215];                            // one high, two small
+  function hop() {
+    if (rabbit.start) return;
+    if (calm.matches) {
+      const g = rabbit.g; g.classList.add('lit'); setTimeout(() => g.classList.remove('lit'), 350); return;
+    }
+    rabbit.start = performance.now(); run();
+  }
+  function hopFrame(now) {
+    let t = Math.max(0, now - rabbit.start), i = 0;
+    while (i < 3 && t >= HOPS[i]) t -= HOPS[i++];
+    if (i === 3) { rabbit.start = 0; rabbit.pose(0, 0); return; }
+    const u = t / HOPS[i], big = L.rabbit.hop[i] / L.rabbit.hop[0];
+    rabbit.pose(L.rabbit.hop[i] * 4 * u * (1 - u), -Math.sin(u * 2 * Math.PI) * 13 * Math.sqrt(big));
+  }
+
+  /* ---------- Touch, keyboard, search ---------- */
+  let touch = false;
+  addEventListener('pointerdown', e => {
+    touch = e.pointerType !== 'mouse';
+    if (touch && open && !(e.target.closest && e.target.closest('.box'))) show(null);
+  }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && open) show(null); });
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    matches = !q ? null : NAMES.flatMap(box => LIBRARY[box]
+      .filter(t => (box + ' ' + t).toLowerCase().includes(q)).map(title => ({ box, title })));
+    found.textContent = !matches ? '' : !matches.length ? 'Nothing by that name.'
+      : `${matches[0].title}, in ${matches[0].box}` + (matches.length > 1 ? `, and ${matches.length - 1} more` : '');
+    paint();
+  });
+  document.querySelector('form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (matches && matches.length) boxes[matches[0].box].key.focus({ preventScroll: false });
+  });
+
+  /* Lines stay equally thin at every size. */
+  function fit() {
+    const k = svg.clientWidth / (L.w + 2 * L.m) || 1;
+    svg.style.setProperty('--line', r(1.2 / k));
+    svg.style.setProperty('--sw', r(1.2 / k));
+  }
+  addEventListener('resize', fit);
+  narrow.addEventListener('change', build);
+  build();
+})();
+</script>
+</body>
+</html>

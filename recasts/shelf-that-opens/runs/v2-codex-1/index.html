@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Spellsmith</title>
+<style>
+:root { --ink:#111; --paper:#fff; --gray:#ededed; --mono: "Courier New", monospace; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); min-height:100svh; display:grid; place-items:center; font-family:"Times New Roman",serif }
+main { container-type:inline-size; width:min(84vw, 1100px, max(560px, 143svh)); margin:3svh auto 4.5svh }
+header { position:relative; z-index:1; transition:opacity .24s; display:flex; justify-content:space-between; gap:24px; align-items:center; margin-bottom:clamp(26px,3vw,44px) }
+h1 { display:flex; align-items:center; margin:0; font-size:clamp(26px, 3vw, 41px); font-weight:400; letter-spacing:-.038em; line-height:1.12 }
+h1 i { letter-spacing:-.032em }
+.mark { width:1.06em; height:1.06em; margin-right:.42em; fill:currentColor; }
+.search { position:relative; cursor:text; display:flex; align-items:center; gap:14px; padding:0 14px 0 17px; width:34%; height:48px; border:1.35px solid; }
+.search svg { flex:none; width:20px; height:20px; stroke:var(--ink); fill:none; stroke-width:1.65 }
+.search:focus-within { outline:1px solid }
+input,button { font:inherit; color:inherit; border:0; background:none; padding:0; border-radius:0 }
+input { min-width:0; width:100%; outline:none; font:15px var(--mono) }
+input::placeholder { color:inherit; opacity:.66 }
+kbd { font:14px var(--mono); width:21px; height:23px; border:1px solid; display:grid; place-items:center; flex:none; opacity:.6 }
+#cabinet { display:block; width:100%; overflow:visible; stroke:var(--ink); stroke-width:1.3; fill:white; stroke-linejoin:miter }
+.gray { fill:var(--gray) }
+.ink { fill:var(--ink); stroke:none }
+.dash { stroke-dasharray:4 4; fill:none; stroke-width:1 }
+.label { font: 24px "Times New Roman",serif; letter-spacing:-.45px; text-anchor:middle }
+.interactive,button { cursor:pointer; -webkit-tap-highlight-color:transparent }
+.interactive { outline:none; user-select:none }
+.art { pointer-events:none }
+.interactive:focus-visible .focus { stroke:var(--ink); stroke-dasharray:3 3; stroke-width:2 }
+#shelves,#blocks,#rabbit,.art { transition:opacity .24s }
+.exploring :is(#shelves,#blocks,#rabbit,.art:not(.active)) { opacity:.2 }
+@container (max-width:780px) {
+  .search { gap:9px; padding:0 10px; height:40px }
+  input { font-size:13px }
+  #cabinet {stroke-width:1.6}
+}
+@container (max-width:650px) {
+  kbd {display:none}
+  h1 {font-size:25px}
+  .search {width:36%}
+  header { margin-bottom:22px }
+}
+@media(max-width:800px){
+ main { width:91vw }
+ .search {width:37%}
+}
+@media(max-width:650px){
+ header { flex-direction:column; align-items:flex-start; gap:23px }
+ h1 { font-size:clamp(20px,6.5vw,33px) }
+ .search { width:100%; height:44px }
+ input { font-size:16px }
+ kbd { display:none }
+ #cabinet { stroke-width:1.75 }
+ .dash {stroke-width:1.4}
+ .label {font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){#shelves,#blocks,#rabbit,.art,header {transition:none}}
+[hidden],.search:has(input:not(:placeholder-shown)) kbd {display:none}
+main:has(.exploring) header:not(:focus-within) { opacity:.35 }
+#clear,#close { display:grid; place-items:center; flex:none; width:24px; height:24px }
+#clear[hidden] {display:none}
+#matches { position:absolute; left:-1px; right:-1px; top:calc(100% + 7px); margin:0; padding:0; background:white; border:1px solid; list-style:none; max-height:min(45svh,350px); overflow:auto; overscroll-behavior:contain }
+#matches li { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:14px; font-size:18px }
+#matches li+li { border-top:1px solid var(--gray) }
+#matches li:not([aria-disabled]) {cursor:pointer}
+#matches li:not([aria-disabled]):hover,#matches [aria-selected=true], summary:hover {background:var(--gray)}
+small { font:13px var(--mono) }
+dialog { background:white; border:1.3px solid; color:var(--ink); padding:0; width:min(560px,92vw); max-height:85svh }
+dialog[open] { display:flex; flex-direction:column }
+dialog::backdrop { background:rgb(255 255 255 / 84%) }
+dialog h2 { font-weight:400; font-size:36px; letter-spacing:-.03em; margin:0; display:flex; justify-content:space-between; align-items:center; padding:19px 24px; border-bottom:1px solid }
+#files { overflow:auto; overscroll-behavior:contain }
+details+details { border-top:1px solid }
+summary { font-size:21px; cursor:pointer; display:flex; justify-content:space-between; padding:15px 24px; align-items:center }
+summary::-webkit-details-marker {display:none}
+summary:after { content:"+"; font:20px var(--mono) }
+details[open] summary:after {content:"−"}
+details p { margin:0; font:15px/1.55 var(--mono); white-space:pre-wrap; padding:4px 24px 18px }
+details button { border:1px solid; margin:0 24px 24px; padding:9px 14px; font:14px var(--mono) }
+details button:hover { color:white; background:var(--ink) }
+summary:focus-visible {outline:1px dashed; outline-offset:-5px}
+@media(max-width:800px){
+  #matches {min-width:min(330px,91vw)}
+  #matches li {font-size:16px}
+  details p {font-size:14px}
+}
+@media(min-width:651px) and (max-width:800px) {
+  #matches {left:auto}
+}
+@media(max-width:650px) {
+  dialog h2 {padding:14px 18px;font-size:31px}
+  summary {padding:13px 18px;font-size:19px}
+  details p {padding:4px 18px 16px}
+  details button {margin:0 18px 18px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg class="mark" viewBox="0 0 46 46" aria-hidden="true">
+        <path d="M18 4Q19.5 22 36 24Q20 26 18 44Q16 26 0 24Q16.5 22 18 4M36 0Q36.7 9.2 45 10Q36.7 11 36 20Q35 11 27 10Q35 9 36 0M38 29Q39 35 44 36Q39 36.6 38 43Q37.4 36.6 32 36Q37.4 35 38 29"/>
+      </svg>
+      <span>Welcome to <i>Prompt Spellsmith.</i></span>
+    </h1>
+    <div class="search" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M15.5 15.5 22 22"/></svg>
+      <input id="query" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list" aria-label="Search prompts" autocomplete="off" placeholder="Search prompts...">
+      <kbd>/</kbd>
+      <button id="clear" type="button" hidden aria-label="Clear search"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></svg></button>
+      <ul id="matches" role="listbox" aria-label="Matching prompts" hidden></ul>
+    </div>
+  </header>
+  <svg viewBox="0 0 1100 560" id="cabinet" aria-label="Prompt cabinet">
+    <g id="shelves"></g>
+    <g id="blocks"></g>
+    <g id="drawers" aria-hidden="true"></g>
+  </svg>
+</main>
+<dialog id="reader" aria-labelledby="category">
+  <h2>
+    <span id="category"></span>
+    <button id="close" type="button" aria-label="Close" autofocus>
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M4 4L20 20M4 20L20 4"/></svg>
+    </button>
+  </h2>
+  <div id="files"></div>
+</dialog>
+<script>
+const cabinet = document.getElementById('cabinet');
+const drawings = document.getElementById('drawers');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const compact = matchMedia('(max-width:650px)');
+let center;
+const ink = 'class="ink"';
+function rect(x,y,w,h,attr=''){
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${attr}/>`;
+}
+function path(d,attr=''){return `<path d="${d}" ${attr}/>`}
+function dot(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r}" ${ink}/>`}
+
+// Project each object's rear corners toward the same vanishing point.
+function project(x,y,z) {return [center+(x-center)*z,130+(y-130)*z]}
+function block(x,y,w,h,z=.885) {
+  const [l,t]=project(x,y-h,z), [r,b]=project(x+w,y,z);
+  const face = (u,v)=>path(`M${u} ${y-h}L${v} ${t}V${b}L${u} ${y}Z`,'class="gray"');
+  let sides='', lines=`M${l} ${b}H${r}`;
+  if(l<x) sides+=face(x,l);
+  else lines+=`M${x} ${y}L${l} ${b}V${t}`;
+  if(r>x+w) sides+=face(x+w,r);
+  else lines+=`M${x+w} ${y}L${r} ${b}V${t}`;
+  if(t>y-h) lines+=`M${l} ${t}H${r}`;
+  return path(`M${x} ${y-h}H${x+w}L${r} ${t}H${l}Z`)+sides+
+    rect(x,y-h,w,h,'class="gray"')+path(lines,'class="dash"');
+}
+
+const boxes = [
+  {name:'Spells', y:266, style:0},
+  {name:'Words', y:266, style:1},
+  {name:'Skills', y:266, style:2},
+  {name:'Picks', y:524, style:3},
+  {name:'Collections', y:524, style:4}
+];
+function layout(){
+  const small = compact.matches;
+  const width = small ? 680 : 1100;
+  center=width/2;
+  const edge=width-14, left=small?72:110, right=width-left;
+  cabinet.setAttribute('viewBox',`0 0 ${width} 560`);
+  document.getElementById('shelves').innerHTML =
+    rect(0,0,width,560)+
+    path(`M0 0L14 14M${width} 0L${edge} 14M0 560L14 546M${width} 560L${edge} 546`)+
+    path(`M14 14H${edge}L${right} 37H${left}Z`,'class="gray"')+
+    rect(left,37,right-left,434)+
+    path(`M14 274L${left} 248H${right}L${edge} 274M14 546L${left} 471H${right}L${edge} 546`,'fill="none"')+
+    rect(14,274,width-28,12)+rect(14,14,width-28,532,'fill="none"');
+
+  // Narrow screens keep both shelves, with slimmer spacers and file boxes.
+  document.getElementById('blocks').innerHTML = small ?
+    block(217,266,22,160)+block(441,266,22,80)+block(34,524,32,120)+
+    block(294,524,92,68)+block(616,524,30,155) :
+    block(389,266,43,98)+block(338,266,51,168)+block(699,266,68,68)+
+    block(138,524,37,162)+block(71,524,67,112)+block(479,524,142,57,.90)+block(944,524,79,123);
+
+  rabbit.firstElementChild.setAttribute('transform',small?'translate(297 353) scale(.72)':'translate(489 347)');
+  const sizes = small ? [[33,158],[260,160],[489,158],[108,167],[402,173]] :
+    [[72,204],[465,198],[824,204],[240,191],[670,209]];
+  boxes.forEach((box,i)=>{
+    [box.x,box.w]=sizes[i];
+    box.restArea='';
+    drawBox(box);
+  });
+}
+const papers = [
+  // Height above the rim, left and right margins, tab, tilt
+  [[57,8,8,0,0],[50,14,14,-1,-2],[39,6,5,1,0],[33,14,10,-1,3],[21,5,6,2,0],[12,10,10,-1,-1]],
+  [[48,6,5,2,0],[43,14,10,-1,3],[36,5,6,0,0],[27,12,11,-1,-2],[20,6,5,1,0],[11,12,13,-1,1]],
+  [[61,6,7,1,-2],[48,12,14,-1,-4],[36,6,5,2,0],[30,11,11,-1,2],[19,6,5,0,0],[10,11,10,-1,0]],
+  [[49,6,7,2,0],[44,12,14,-1,3],[34,6,5,1,0],[28,11,11,-1,-2],[19,6,5,0,0],[9,11,10,-1,0]],
+  [[54,8,8,0,0],[48,14,14,-1,-3],[36,6,5,2,0],[32,14,10,-1,2],[21,5,6,1,0],[12,10,10,-1,-1]]
+];
+
+function drawBox(box) {
+  const {x,y,w,style,name,p} = box;
+  const h=122;
+  const [L,B] = project(x,y,.864);
+  const R=L+w*.864, T=B-h*.864;
+  const s=1+.265*p, m=x+w/2+(x+w/2-center)*.155*p;
+  const l=m-w*s/2,r=m+w*s/2,b=y+(y<300?52:66)*p,t=b-h*s;
+  const rim = `M${l} ${t}L${L} ${T}H${R}L${r} ${t}`;
+  let html = path(rim+`V${b}H${l}Z`);
+  const wall=(front,back)=>path(`M${back} ${T}L${front} ${t}V${b}L${back} ${B}Z`,'class="gray"');
+  if(l<=L) html+=wall(l,L);
+  if(r>=R) html+=wall(r,R);
+  // The hit area follows the stack. Keep it on one node so a click
+  // that starts mid-animation lands on the same control.
+  let hit='';
+  papers[style].forEach(([height,left,right,tab,tilt],i)=>{
+    const f = .12+i*.15, scale=.864+(s-.864)*f;
+    const u=L+(l-L)*f+left*scale, v=R+(r-R)*f-right*scale;
+    const lift = box.lifts[i];
+    const top=T+(t-T)*f-(height+(74-9*i)*lift)*scale;
+
+    const a=u+8*scale+(v-u-66*scale)*tab/2;
+    const edge = tab<0 ? `H${v}` : `H${a}l${6*scale} ${-10*scale}h${38*scale}l${6*scale} ${10*scale}H${v}`;
+    hit+=`M${u} ${top}${edge}V${t+4}H${u}Z`;
+    html += `<g transform="rotate(${tilt} ${(u+v)/2} ${top})">`+
+      path(`M${u} ${top}${edge}v${(height+101)*scale}H${u}Z`, tab>=0?'class="gray"':'');
+    if(tab<0) html+=path(`M${u+14} ${top+18}h${45*scale}m${-45*scale} 6h${81*scale}`,'fill="none" stroke-width="1"');
+    html+='</g>';
+  });
+  // Both sides join the moving front to a fixed back.
+  if(l>L) html+=wall(l,L);
+  if(r<R) html+=wall(r,R);
+  html+=rect(l,t,w*s,h*s);
+  let lines=`M${L} ${B}H${R}`;
+  if(l<L) lines+=`M${l} ${b}L${L} ${B}V${T}`;
+  if(r>R) lines+=`M${r} ${b}L${R} ${B}V${T}`;
+  if(t-T>5){
+    if(l<L) lines+=`M${L} ${T}L${l} ${t}`;
+    if(r>R) lines+=`M${R} ${T}L${r} ${t}`;
+  }
+  html+=path(lines,'class="dash"');
+  const plaque = name==='Collections'?160:124;
+  html+=`<g transform="translate(${m} ${t}) scale(${s})">`+
+    rect(-plaque/2,25,plaque,39)+dot(-plaque/2+9,44.5,1.7)+dot(plaque/2-9,44.5,1.7)+
+    `<text x="0" y="52" class="ink label">${name}</text>`+dot(0,88,7)+'</g>';
+  box.art.innerHTML=html;
+  const left=Math.min(x,l,L), right=Math.max(x+w,r,R);
+  hit+=`M${left} ${t}L${L} ${T}H${R}L${right} ${t}V${B}L${r} ${b}H${l}L${left} ${B}Z`;
+  // A stationary cursor on a paper corner must stay inside as it rises.
+  if(p===0) box.restArea=hit;
+  box.g.firstElementChild.setAttribute('d',p===0 ? hit : hit+box.restArea);
+}
+
+function control(label){
+  const g=document.createElementNS(cabinet.namespaceURI,'g');
+  g.setAttribute('class','interactive');
+  g.setAttribute('tabindex','0');
+  g.setAttribute('role','button');
+  g.setAttribute('aria-label',label);
+  cabinet.append(g);
+  g.addEventListener('keydown', e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();g.dispatchEvent(new MouseEvent('click'))}
+  });
+  return g;
+}
+let current;
+function animate(box, target) {
+  cancelAnimationFrame(box.frame);
+  const start=performance.now(), from=box.p, sheets=box.lifts;
+  function tick(now){
+    const elapsed = reduced.matches ? 1000 : now-start;
+    function ease(delay,length){
+      const t=Math.min(1,Math.max(0,(elapsed-delay)/length));
+      return t*t*(3-2*t);
+    }
+    box.p=from+(target-from)*ease(0,target?500:385);
+    box.lifts=sheets.map((value,i)=>{
+      const step=target ? ease(95+i*77,320) : ease((5-i)*18,280);
+      return value+(target-value)*step;
+    });
+    drawBox(box);
+    if(elapsed<(target?800:385)) box.frame=requestAnimationFrame(tick);
+  }
+  box.frame=requestAnimationFrame(tick);
+}
+function point(box){
+  if(current===box) return;
+  if(current){
+    current.art.classList.remove('active');
+    animate(current,0);
+  }
+  current=box;
+  cabinet.classList.toggle('exploring',!!box);
+  if(box){
+    // Only reorder the drawing. The keyboard tab order stays fixed.
+    drawings.append(box.art);
+    box.art.classList.add('active');
+    animate(box,1);
+  }
+}
+boxes.forEach(box=>{
+  const g=box.g=control(box.name);
+  box.p=0;
+  box.lifts=Array(6).fill(0);
+  box.art=document.createElementNS(cabinet.namespaceURI,'g');
+  box.art.setAttribute('class','art');
+  drawings.append(box.art);
+  g.innerHTML='<path fill="transparent" stroke="none"/>';
+  g.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch') point(box)});
+  g.addEventListener('pointerleave',()=>{if(current===box)point(null)});
+  g.addEventListener('focus',()=>{if(g.matches(':focus-visible'))point(box)});
+  g.addEventListener('blur',()=>{if(current===box)point(null)});
+});
+
+const rabbit=control('Make the rabbit hop');
+rabbit.id='rabbit';
+rabbit.innerHTML=`
+  <g>
+    <g id="hare" class="ink" style="transform-origin:60px 40px">
+      <path d="M17 42C8 46 4 34 11 31Q15 29 19 32C30 13 49 18 58 19Q72 21 82 13C71 12 56 8 52 1C61 -1 74 3 84 9Q73 2 70 -6C80 -5 91 4 95 10C104 9 108 14 114 21Q117 24 112 27Q107 31 98 30Q93 30 90 35C96 35 105 37 111 40C121 46 116 49 110 47Q98 44 83 45Q72 46 67 41Q60 41 49 48C47 56 40 55 33 57Q20 60 14 67C4 77 1 70 6 65Q13 54 23 51Q27 49 28 46Q22 47 17 42Z"/>
+      <path d="M30 44Q42 37 50 47Q49 55 41 59L25 72Q20 75 21 70Q26 61 37 53Z M74 43Q80 47 93 47L104 54Q112 59 113 55Q110 49 98 43L79 39Z"/>
+      <path fill="white" d="M27 46Q39 46 46 36Q41 46 27 48M28 58Q45 53 45 49Q44 55 28 59M83 45L100 44L105 46Z"/>
+      <circle fill="white" cx="103.5" cy="19.5" r="1.5"/>
+    </g>
+    <rect x="-4" y="-10" width="120" height="79" fill="transparent" stroke="none" class="focus"/>
+  </g>`;
+layout();
+compact.addEventListener('change',layout);
+rabbit.addEventListener('click',()=>{
+  const hare=document.getElementById('hare');
+  hare.getAnimations().forEach(a=>a.cancel());
+  hare.animate([
+    {transform:'translateY(0)'},
+    {transform:'translateY(3px) rotate(-3deg)',offset:.12},
+    {transform:'translateY(-53px) rotate(-8deg)',offset:.42},
+    {transform:'translateY(-53px) rotate(5deg)',offset:.58},
+    {transform:'translateY(0)',offset:.88},
+    {transform:'translateY(-3px)',offset:.94},
+    {transform:'translateY(0)'}
+  ],{duration:reduced.matches?1:660,easing:'ease-in-out'});
+});
+// Each row pairs a file title with the prompt that goes on the clipboard.
+const files = {
+  Spells: [
+    ['Prompt refiner', 'Turn this rough request into a prompt I can reuse. Identify the goal, audience, inputs, constraints and desired output. Ask up to three questions about missing details that would change the outcome. Then write the prompt with square brackets for anything I’ll supply each time.\n\n[Request]'],
+    ['The unexpected connection', 'Connect [idea] with [unrelated field]. Find three principles they share, then use one to suggest a new approach to [problem]. Explain where the analogy breaks down.'],
+    ['Change the rules', 'Generate five ways to solve [problem]. For each, remove one assumption about how the work usually happens. Name that assumption and describe a small experiment to test the idea.'],
+    ['Future postcard', 'Write me a postcard from one year after [project] succeeds. Describe one ordinary moment that shows what changed. Work backward to the decision I could make this week that would help bring it about.'],
+    ['Reverse brainstorm', 'Imagine we deliberately set out to make [experience] frustrating. List five things we would do. Reverse each one into a concrete design principle, then show how to apply the most promising one.'],
+    ['Build a metaphor', 'Explain [topic] through a surprising metaphor drawn from everyday life. Map each important part to the real concept. Finish with one question that checks whether the metaphor helped.']
+  ],
+  Words: [
+    ['Edit for clarity', 'Edit this draft for clarity while keeping my voice. Cut repeated ideas, replace vague verbs and preserve every factual claim. Give me the revised text first, then briefly explain the three most useful edits.\n\n[Draft]'],
+    ['Find the right word', 'Suggest eight words for [feeling or idea] in the sentence below. For each, describe the shade of meaning it adds. Put your best two choices back into the full sentence so I can hear the difference.\n\n[Sentence]'],
+    ['Opening lines', 'Write six opening lines for a story about [premise]. Start each from a different detail, such as a sound, an object, an interruption or a secret. Let the reader infer the setting.'],
+    ['A thoughtful email', 'Write a short, warm email to [recipient] about [situation]. Open with the reason for writing, include [necessary details] and end with a single clear request. Suggest two specific subject lines.'],
+    ['Voice study', 'Study the rhythm, diction and sentence structure of this writing sample. Describe three recurring features with a short quotation for each. Use those observations to revise my draft while preserving its meaning.\n\n[Sample]\n\n[Draft]'],
+    ['Name a project', 'Develop twelve possible names for [project] for [audience]. Group them into descriptive, evocative and playful options. Explain the best name in each group and flag any confusing associations.']
+  ],
+  Skills: [
+    ['Teach me a concept', 'Teach me [topic] at the level of someone familiar with [background]. Start with a concrete example, explain the underlying idea and give me a short exercise. Wait for my answer before showing the solution.'],
+    ['Practice interview', 'Interview me for a [role] position. Ask one realistic question at a time. After each answer, give specific feedback about the evidence I used and ask one follow-up. After five rounds, suggest a focused practice plan.'],
+    ['Seven days of practice', 'Design a seven-day plan for learning [skill] with [minutes] per day. Each session should finish with something I can inspect or demonstrate. Give me a simple way to compare my first and final attempts.'],
+    ['Debug my code', 'Review this code and the unexpected behavior below. Trace one failing input, explain the likely cause and propose the smallest fix. Include a regression test. State any assumptions about the runtime.\n\n[Code and behavior]'],
+    ['Language exchange', 'Help me practice [language] at [level]. Role-play a conversation in [setting] with me, one turn at a time. After each reply, correct one important error and show how a local speaker might phrase the same thought.'],
+    ['Explain my mistakes', 'Look at this exercise and my attempted answer. Point to the first step where my reasoning goes wrong. Give me one hint and wait for me to try again.\n\n[Exercise and attempt]']
+  ],
+  Picks: [
+    ['The second opinion', 'Read my plan as a friendly skeptic. Identify the strongest argument for it, then challenge the assumption most likely to change the decision. Suggest the cheapest way to gather the missing evidence.\n\n[Plan]'],
+    ['Meeting notes to actions', 'Turn these notes into a short summary, a list of decisions and an action table with task, owner and due date. Mark anything unstated as unknown. End with open questions.\n\n[Meeting notes]'],
+    ['Image art direction', 'Write three image prompts for [subject]. Give each a distinct point of view, composition, lighting setup, material palette and mood. Keep [essential details] consistent. Make each prompt usable on its own.'],
+    ['Compare my options', 'Help me choose between [options] given [constraints]. Ask about my priorities, then compare the options against those priorities in a table. Tell me which uncertain fact could change your recommendation.'],
+    ['Summarize a paper', 'Read the research paper below and summarize its main question, method, results and limitations in everyday language. Separate findings from speculation. Give the section name for each major claim.\n\n[Paper]'],
+    ['One small next step', 'I’m stuck on [task] because [obstacle]. Ask one question to find the friction. Then suggest a ten-minute action I can start with what I already have and tell me how to recognize when it’s done.']
+  ],
+  Collections: [
+    ['Story starter kit', 'Help me develop a short story from [seed]. Build a set of three connected materials. Write a character sketch centered on a contradiction, a setting full of sensory detail and a five-scene outline that forces the character to choose.'],
+    ['Brand writing kit', 'Using [brand brief], produce a one-page voice guide, five headline options and a sample welcome email. Keep the language consistent across all three and explain how each piece speaks to [audience].'],
+    ['Research kit', 'Turn [research question] into a set of working documents. Create a search plan with keywords, a source evaluation checklist and a blank evidence table. Include a way to record conflicting results.'],
+    ['Workshop kit', 'Plan a [duration] workshop on [topic] for [group]. Create a timed agenda, facilitator notes and a participant worksheet. Make each activity build toward [outcome].'],
+    ['Launch kit', 'Use these product notes to draft a launch announcement, a short social post and a five-question FAQ. Keep factual claims consistent. Flag any missing details I need to verify before publishing.\n\n[Product notes]'],
+    ['Travel notebook', 'Create a travel notebook for [destination] over [number of days]. Include a flexible itinerary grouped by neighborhood, a packing checklist for [season] and a daily journal question. Mark opening hours and prices that need checking.']
+  ]
+};
+const reader=document.getElementById('reader');
+const list=document.getElementById('files');
+const query=document.getElementById('query');
+const results=document.getElementById('matches');
+const search=document.querySelector('.search');
+const clear=document.getElementById('clear');
+
+async function copyPrompt(button,paragraph){
+  try {
+    await navigator.clipboard.writeText(paragraph.textContent);
+  } catch {
+    const selection=getSelection();
+    selection.selectAllChildren(paragraph);
+    if(!document.execCommand('copy')){
+      button.textContent='Select and copy text';
+      return;
+    }
+    selection.removeAllRanges();
+  }
+  button.textContent='Copied';
+  setTimeout(()=>button.textContent='Copy prompt',1800);
+}
+
+function openFiles(category,selected=0){
+  point(null);
+  hideMatches();
+  document.getElementById('category').textContent=category;
+  list.replaceChildren();
+  files[category].forEach(([title,content],index)=>{
+    const item=document.createElement('details');
+    item.name='prompts';
+    item.innerHTML='<summary></summary><p></p><button type="button" aria-live="polite">Copy prompt</button>';
+    const paragraph=item.querySelector('p');
+    const button=item.querySelector('button');
+    item.querySelector('summary').textContent=title;
+    paragraph.textContent=content;
+    button.addEventListener('click',()=>copyPrompt(button,paragraph));
+    item.open=index===selected;
+    item.ontoggle=()=>{
+      if(item.open && reader.open) item.scrollIntoView({block:'nearest'});
+    };
+    list.append(item);
+  });
+  reader.showModal();
+  list.scrollTop=0;
+  list.children[selected].scrollIntoView({block:'nearest'});
+}
+boxes.forEach(box=>box.g.addEventListener('click',()=>openFiles(box.name)));
+document.getElementById('close').onclick=()=>reader.close();
+reader.addEventListener('click',event=>{
+  if(event.target===reader) {
+    const r=reader.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) reader.close();
+  }
+});
+
+let matchIndex=-1;
+function hideMatches(){
+  results.hidden=true;
+  query.setAttribute('aria-expanded','false');
+  query.removeAttribute('aria-activedescendant');
+  matchIndex=-1;
+}
+function findMatches(){
+  hideMatches();
+  clear.hidden=!query.value;
+  const text=query.value.trim().toLowerCase();
+  if(!text) return;
+  const words=text.split(/\s+/);
+  const matches=[];
+  for(const [category,items] of Object.entries(files)){
+    items.forEach(([title,body],index)=>{
+      const label=(title+' '+category).toLowerCase();
+      const all=label+' '+body.toLowerCase();
+      if(words.every(word=>all.includes(word))){
+        matches.push({category,title,index,rank:words.filter(word=>label.includes(word)).length});
+      }
+    });
+  }
+  results.replaceChildren();
+  matches.sort((a,b)=>b.rank-a.rank).forEach(({category,title,index},i)=>{
+    const option=document.createElement('li');
+    option.setAttribute('role','option');
+    option.id='match-'+i;
+    option.innerHTML='<span></span><small></small>';
+    option.firstChild.textContent=title;
+    option.lastChild.textContent=category;
+    option.onmousedown=e=>e.preventDefault();
+    option.onclick=()=>openFiles(category,index);
+    results.append(option);
+  });
+  if(!matches.length) results.innerHTML='<li role="option" aria-disabled="true">No prompts found</li>';
+  results.hidden=false;
+  results.scrollTop=0;
+  query.setAttribute('aria-expanded','true');
+}
+function resetSearch(){
+  query.value='';
+  findMatches();
+  query.focus();
+}
+clear.onclick=resetSearch;
+search.addEventListener('click',event=>{
+  if(!event.target.closest('input,button,ul')){
+    query.focus();
+    findMatches();
+  }
+});
+query.addEventListener('input',findMatches);
+query.addEventListener('click',findMatches);
+query.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    resetSearch();
+    return;
+  }
+  if(results.hidden||!results.firstChild.onclick) return;
+  if(event.key==='Enter'){
+    event.preventDefault();
+    results.children[Math.max(0,matchIndex)].click();
+  }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    event.preventDefault();
+    const n=results.children.length;
+    const step=event.key==='ArrowDown'?1:-1;
+    if(matchIndex>=0) results.children[matchIndex].setAttribute('aria-selected','false');
+    else if(step<0) matchIndex=0;
+    matchIndex=(matchIndex+step+n)%n;
+    const selected=results.children[matchIndex];
+    selected.setAttribute('aria-selected','true');
+    query.setAttribute('aria-activedescendant',selected.id);
+    selected.scrollIntoView({block:'nearest'});
+  }
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='/'&&document.activeElement!==query&&!reader.open&&!event.ctrlKey&&!event.metaKey){
+    event.preventDefault();
+    query.focus();
+    query.select();
+    findMatches();
+  }
+});
+function dismiss(event){
+  if(!search.contains(event.target)) hideMatches();
+}
+document.addEventListener('pointerdown',dismiss);
+document.addEventListener('focusin',dismiss);
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+{ "url": "https://help.x.com/en", "root": "svg[viewBox='0 0 982 450']", "from": [0.55, 0.55],
+  "stops": [ { "name": "Rules opens", "at": [0.2, 0.43], "hold": 1600 }, { "name": "Rules closes", "at": [0.55, 0.55], "hold": 1000 }, { "name": "Using opens", "at": [0.22, 0.93], "hold": 1600 }, { "name": "Using closes", "at": [0.55, 0.55], "hold": 1000 } ] }

@@ -1,0 +1,5 @@
+The screenshot reference.png in this folder is the home page of a help center I really like. The UX is simple and minimal, and I love how the 3D folders respond to the cursor. They feel like miniature physical objects.
+
+Recreate this experience for Prompt Spellsmith, a library of AI prompts. The five folders are Spells, Words, Skills, Picks and Collections. Use our name and our own content, not X's logo or text.
+
+Make it one self-contained index.html in this folder. No libraries, no build step.

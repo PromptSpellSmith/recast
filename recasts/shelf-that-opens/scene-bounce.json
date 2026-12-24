@@ -1,0 +1,2 @@
+{ "url": "https://help.x.com/en", "root": "svg[viewBox='0 0 982 450']", "from": [0.6, 0.7],
+  "stops": [{ "name": "press the X", "at": [0.828, 0.43], "hold": 1500, "click": true }] }
