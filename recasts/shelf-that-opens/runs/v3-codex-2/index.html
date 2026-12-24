@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Spellsmith — A library of AI prompts</title>
+<style>
+  :root {
+    --paper: #fff;
+    --ink: #000;
+    --gray: #ebebeb;
+    --serif: "Times New Roman", Times, serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px Arial, Helvetica, sans-serif;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+  main {
+    width: min(84vw, 1190px, max(75vw, 151svh));
+    padding: 3svh 0 calc(3svh + 12px);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: clamp(30px, 3.15vw, 48px);
+  }
+  h1 {
+    font: normal clamp(30px, 3.15vw, 48px)/1.1 var(--serif);
+    margin: 0;
+    letter-spacing: -.04em;
+  }
+  h1 em { letter-spacing: -.045em; }
+  button, input { font: inherit; color: inherit; border: 0; border-radius: 0; padding: 0; background: none; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 1px dashed; outline-offset: 3px; }
+  .search {
+    position: relative;
+    width: 29%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0 10px;
+    border-bottom: 1px solid;
+  }
+  .search:focus-within { border-bottom-width: 2px; padding-bottom: 9px; }
+  .search input { min-width: 0; flex: 1; outline: 0; }
+  .search input::placeholder { color: inherit; opacity: 1; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search svg { width: 21px; height: 21px; }
+  kbd { border: 1px solid; font: 14px/19px monospace; width: 21px; text-align: center; }
+  #cabinet { width: 100%; height: auto; display: block; overflow: visible; user-select: none; }
+  #cabinet path, #cabinet rect, #cabinet circle, #cabinet line, #cabinet polygon {
+    vector-effect: non-scaling-stroke;
+  }
+  #cabinet { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; }
+  .gray { fill: var(--gray); }
+  .ink, #cabinet text { fill: var(--ink); stroke: none; }
+  .edge { stroke-dasharray: 5 4; }
+  .file { pointer-events: fill; }
+  [role="button"] { outline: none; cursor: pointer; touch-action: manipulation; }
+  .hit { fill: transparent; stroke: none; pointer-events: all; }
+  .file, .file .contact, .file .gray, .file .ink, #cabinet .file text { transition: fill 230ms ease, stroke 230ms ease; }
+  .file.pale { --ink: color-mix(in srgb, black 26%, white); stroke: var(--ink); }
+  .contact { stroke: none; }
+  .file.pale .contact { stroke: #000; }
+  .file.pale .gray { fill: var(--paper); }
+  .focus-ring { opacity: 0; fill: none; stroke-dasharray: 2 3; }
+  [role="button"]:focus-visible .focus-ring { opacity: 1; }
+  @media (max-width: 960px) {
+    main { width: 91vw; }
+    #cabinet { stroke-width: 1; }
+    .search { width: 31%; gap: 9px; font-size: 14px; }
+    .search svg { width: 18px; }
+    header { margin-bottom: 28px; }
+  }
+  @media (max-width: 700px) {
+    main { width: min(92vw, 475px); padding: 2.5svh 0; }
+    h1 { font-size: min(6.95vw, 36px); }
+    header { display: block; margin-bottom: 24px; }
+    .search { width: 100%; margin-top: 15px; padding-bottom: 8px; font-size: 16px; }
+    .search:focus-within { padding-bottom: 7px; }
+    .edge { stroke-dasharray: 3 3; }
+  }
+  @media (pointer: coarse) { kbd { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .file, .file .contact, .file .gray, .file .ink, #cabinet .file text { transition: none; }
+  }
+  #matches, dialog {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #matches {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    top: 100%;
+    width: max(100%, min(335px, 92vw));
+    max-height: min(43vh, 330px);
+  }
+  #matches button, #matches p {
+    margin: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px;
+    font-size: 15px;
+    gap: 12px;
+    text-align: left;
+  }
+  #matches button+button { border-top: 1px solid var(--gray); }
+  #matches button:is(:focus,:hover), summary:hover { background: var(--gray); outline: none; }
+  #matches em { font: italic 16px var(--serif); }
+  dialog {
+    width: min(515px, 92vw);
+    padding: 0 clamp(20px, 4vw, 34px) 32px;
+    max-height: 80dvh;
+  }
+  dialog::backdrop { background: rgb(255 255 255 / 85%); }
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    padding: 24px 0 20px;
+    background: var(--paper);
+    border-bottom: 1px solid;
+  }
+  h2 { font: italic 36px var(--serif); margin: 0; letter-spacing: -.035em; }
+  #close { font: 30px/36px Arial, sans-serif; width: 36px; margin-right: -8px; }
+  details { border-bottom: 1px solid; }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 16px 0;
+    font-size: 17px;
+    gap: 10px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; font: 22px/1 Arial, sans-serif; }
+  details[open] summary::after { content: '−'; }
+  details p { font: 20px/1.38 var(--serif); margin: 0 0 20px; }
+  .copy { border: 1px solid; padding: 10px 16px; margin-bottom: 22px; font-size: 14px; }
+  .copy:hover { background: var(--ink); color: var(--paper); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Welcome to <em>Prompt Spellsmith.</em></h1>
+    <div class="search" role="search">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.5"/><path d="m15.4 15.4 6.7 6.7"/></svg>
+      <input type="search" id="search" aria-label="Search prompts" placeholder="Search prompts" autocomplete="off" aria-controls="matches">
+      <kbd aria-hidden="true">/</kbd>
+      <div id="matches" hidden></div>
+    </div>
+  </header>
+  <svg id="cabinet" xmlns="http://www.w3.org/2000/svg" aria-label="Prompt cabinet" role="group"></svg>
+</main>
+<dialog aria-labelledby="category">
+  <div class="heading">
+    <h2 id="category"></h2>
+    <button aria-label="Close" id="close" autofocus>×</button>
+  </div>
+  <div id="entries"></div>
+</dialog>
+<script>
+const cabinet = document.querySelector('#cabinet');
+const compact = matchMedia('(max-width: 700px)');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const categories = ['Spells', 'Words', 'Skills', 'Picks', 'Collections'];
+const rect = (x,y,w,h,attr='') => '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" '+attr+'/>';
+const path = (d,attr='') => '<path d="'+d+'" '+attr+'/>';
+const circle = (x,y,r,attr='') => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" '+attr+'/>';
+let small, W,H,X,Y, depth, rim, halfShelf, files, current, rabbit;
+
+// Scale a point about the single vanishing point on the back wall.
+const px = (x,k) => X+(x-X)*k;
+const py = (y,k) => Y+(y-Y)*k;
+
+function shell() {
+  const left=px(rim,depth), top=py(rim,depth);
+  const right=W-left, bottom=H-top;
+  return rect(0,0,W,H)+rect(rim,rim,W-2*rim,H-2*rim)
+    +path('M'+rim+' '+rim+'L'+left+' '+top+'V'+bottom+'L'+rim+' '+(H-rim)+'Z','class="gray"')
+    +path('M'+(W-rim)+' '+rim+'L'+right+' '+top+'V'+bottom+'L'+(W-rim)+' '+(H-rim)+'Z','class="gray"')
+    +rect(left,top,right-left,bottom-top)
+    +rect(rim,Y-halfShelf,W-2*rim,2*halfShelf);
+}
+
+function block(x,w,b,h,k) {
+  const t=b-h, l=px(x,k), r=px(x+w,k), a=py(t,k), z=py(b,k);
+  let shape='';
+  if(x+w<X) shape+=path('M'+(x+w)+' '+t+'L'+r+' '+a+'V'+z+'L'+(x+w)+' '+b+'Z','class="gray"');
+  if(x>X) shape+=path('M'+x+' '+t+'L'+l+' '+a+'V'+z+'L'+x+' '+b+'Z','class="gray"');
+  if(t>Y) shape+=path('M'+x+' '+t+'L'+l+' '+a+'H'+r+'L'+(x+w)+' '+t+'Z');
+  return shape+rect(x,t,w,h);
+}
+
+function drawer(data,i) {
+  const [x,w,b,h] = data;
+  const t=b-h, name=categories[i], cx=x+w/2;
+  const font=small ? (i===4 ? 16 : 17) : 25;
+  const plateW=small ? (i===4 ? 106 : 75) : (i===4 ? 162 : 116);
+  const plateH=small ? 31 : 41, plateY=t+h*.36;
+  const holeY=t+h*.747, radius=small?7:9;
+  const pin=small?1.25:1.85;
+  const plate = rect(cx-plateW/2,plateY-plateH/2,plateW,plateH)
+    +circle(cx-plateW/2+(small?6:10),plateY,pin)
+    +circle(cx+plateW/2-(small?6:10),plateY,pin)
+    +'<text text-anchor="middle" x="'+cx+'" y="'+(plateY+font*.325)+'" style="font:'+font+'px var(--serif);letter-spacing:-.025em">'+name+'</text>';
+  const face=rect(x,t,w,h)+plate
+    +circle(cx,holeY,radius+3.2)+circle(cx,holeY,radius,'class="ink"')
+    +rect(x+5,t+5,w-10,h-10,'class="focus-ring"');
+  return '<g class="file" data-file="'+i+'" role="button" tabindex="0" aria-label="'+name+'" aria-haspopup="dialog">'
+    +'<defs><clipPath id="clip'+i+'"><path/></clipPath></defs>'
+    +'<g clip-path="url(#clip'+i+')">'+Array.from({length:5},(_,j)=>
+      '<g class="sheet"><path/>'+(j===4 ? '<g class="art"></g>':'')+'</g>').join('')+'</g>'
+    +'<path class="edge gray"/><path class="base edge"/><g class="front">'+face+'</g>'
+    +path(`M${x} ${b}h${w}`,'class="contact"')
+    +rect(x,t,w,h,'class="hit"')+'</g>';
+}
+
+function paint(file) {
+  const {data:[x,w,b,h,k], amount, front, side, sheets, clip, i} = file;
+  const t=b-h, end=x+w;
+  const scale=1+amount*(small ? .08 : .095);
+  const l=px(x,scale), r=px(end,scale), top=py(t,scale), bottom=py(b,scale);
+  const far=px(x>X?x:end,k), ft=py(t,k), fb=py(b,k);
+  front.setAttribute('transform','translate('+X+' '+Y+') scale('+scale+') translate('+(-X)+' '+(-Y)+')');
+  const near=x>X?l:r;
+  side.setAttribute('d', x<X && end>X ? '' : 'M'+near+' '+top+'L'+far+' '+ft+'V'+fb+'L'+near+' '+bottom+'Z');
+  file.base.setAttribute('d', i===1 && amount>0 ? `M${l} ${bottom}L${x} ${b}H${end}L${r} ${bottom}` : '');
+  file.contact.style.visibility = amount>0 ? 'hidden' : 'visible';
+  const backL=Math.min(l,px(x,k)), backR=Math.max(r,px(end,k));
+  clip.setAttribute('d',`M0 0H${W}V${ft}H${backR}L${r} ${top}H${l}L${backL} ${ft}H0Z`);
+  sheets.forEach((sheet,j)=>{
+    const p=j*.23, s=k+(scale-k)*p;
+    const width=w*s-(small?8:14);
+    const sx=px(x+w/2,s)-width/2;
+    const rise=small ? 40 : 44;
+    const sy=t-(small?9:12)-(4-j)*(small?7:8)+(top-t)*p-rise*file.lifts[j];
+    const tab=(j/2+i*2)%3, tw=width*.25;
+    const tx=(width-tw)*(.10+tab*.36);
+    const dy=small?6:8;
+    sheet.setAttribute('transform','translate('+sx+' '+sy+')');
+    const label=j%2 ? '' : `H${tx}l${dy*.6} -${dy}h${tw}l${dy*.6} ${dy}`;
+    sheet.firstElementChild.setAttribute('d',`M0 150V0${label}H${width}V150Z`);
+    if (j%2===0) sheet.firstElementChild.classList.add('gray');
+    if(j===4) file.art.setAttribute('transform','translate('+(width/2)+' '+(small?23:25)+') scale('+(small ? .78 : 1)+')');
+  });
+}
+
+function hare(x,b,w) {
+  return '<g id="rabbit" tabindex="0" role="button" aria-label="Make the rabbit hop" transform="translate('+x+' '+b+') scale('+(w/100)+')">'
+    +rect(-3,-72,106,79,'class="hit"')+rect(-4,-72,108,74,'class="focus-ring"')
+    +`<g id="leap" class="ink"><path d="M20-24C11-23 9-31 13-34Q17-37 22-32
+        C27-41 42-45 58-41Q64-40 70-41
+        C65-46 48-47 44-59Q60-60 75-46
+        C70-53 59-59 58-68C67-67 77-56 82-45
+        Q90-46 94-39L99-34Q100-30 94-29L86-28
+        C82-26 81-21 73-19Q79-19 83-16L94-5
+        C98-1 94 1 90-2L77-12Q56-9 56-19
+        C49-18 47-25 38-23Q37-17 28-16L10-6Q3-3 1-4Q-1-6 3-8L17-17Q18-21 20-24Z
+        "/><path d="M59-20Q62-9 70-7L80-4Q85-3 83-6L73-13L71-18Z
+        M26-22L9-17Q1-17 4-14L14-14L25-16Z"/><circle cx="88" cy="-39" r="1.5" fill="white"/></g></g>`;
+}
+
+function build() {
+  current=null;
+  files?.forEach(file=>cancelAnimationFrame(file.frame));
+  small=compact.matches;
+  [W,H,rim,halfShelf,depth]=small?[410,610,7,4.5,.77]:[1120,572,12,7,.78];
+  X=W/2; Y=H/2;
+  const a=Y-halfShelf, b=H-rim;
+  const layout=small?[
+    [25,100,a,142,.8],[156,96,a-45,114,.82],[283,101,a,129,.8],
+    [30,105,b-52,118,.8],[235,144,b,146,.82]
+  ]:[
+    [72,216,a,141,.80],[409,177,a-41,101,.82],[831,217,a,121,.8],
+    [162,188,b-53,112,.81],[660,289,b,146,.81]
+  ];
+  const blocks=small?
+    block(150,108,a,45,.8)+block(23,119,b,52,.79)+block(162,57,b,79,.92):
+    block(675,78,a,84,.84)+block(389,217,a,41,.8)+block(143,226,b,53,.8)+block(450,143,b,81,.9);
+  cabinet.setAttribute('viewBox','0 0 '+W+' '+H);
+  cabinet.innerHTML=shell()+blocks+layout.map(drawer).join('')+(small?hare(163,b-79,55):hare(471,b-81,102));
+  rabbit=document.querySelector('#rabbit');
+  files=layout.map((data,i)=>{
+    const el=cabinet.querySelector('[data-file="'+i+'"]');
+    const file={el,i,data,front:el.querySelector('.front'),side:el.querySelector('.edge'),base:el.querySelector('.base'),
+      contact:el.querySelector('.contact'),
+      sheets:el.querySelectorAll('.sheet'),art:el.querySelector('.art'),clip:el.querySelector('clipPath path'),
+      amount:0,lifts:[0,0,0,0,0]};
+    file.art.innerHTML=illustration(i);
+    file.art.style.opacity=0;
+    paint(file);
+    return file;
+  });
+  wireCabinet();
+}
+// A single, short illustration on each raised front sheet.
+function illustration(i) {
+  const star = 'M0-16L4-5L16-5L6 2L10 14L0 7L-10 14L-6 2L-16-5L-4-5Z';
+  const glint = 'M0-16Q2-2 13 0Q2 2 0 16Q-2 2-13 0Q-2-2 0-16Z';
+  switch(i) {
+    case 0: return [[0,2,1],[-16,-9,.42],[16,10,.32]].map(([x,y,s])=>
+      `<g transform="translate(${x} ${y}) scale(${s})">${path(glint,'class="ink"')}</g>`).join('');
+    case 1: return '<text text-anchor="middle" y="10" style="font:italic 30px var(--serif)"></text>';
+    case 2: return rect(-12,-12,24,24,'fill="none"')+path('M-7-1L-1 6L16-14','fill="none" stroke-width="2" pathLength="1" stroke-dasharray="1"');
+    case 3: return path(star,'fill="none"')+path(star,'class="ink"');
+    case 4: return [-1,0,1].map(()=>rect(-10,-13,20,26)).join('');
+  }
+}
+const clamp = t => Math.max(0,Math.min(t,1));
+const ease = t => 1-Math.pow(1-clamp(t),4);
+
+function reveal(file,t) {
+  const {i,art}=file, parts=art.children;
+  art.style.opacity=clamp(t*5);
+  if (t<=0) return;
+  switch(i) {
+    case 0:
+      [...parts].forEach((g,j)=>g.firstChild.setAttribute('transform','scale('+ease((t-j*.21)*2)+')'));
+      break;
+    case 1:
+      parts[0].textContent='Aa'.slice(0,1+Math.floor(t*2))+(t<1?'|':'');
+      break;
+    case 2:
+      parts[1].setAttribute('stroke-dashoffset',1-ease((t-.26)*1.35));
+      break;
+    case 3:
+      parts[1].style.opacity=clamp((t-.38)*3);
+      break;
+    case 4:
+      [...parts].forEach((card,j)=>{
+        const f=(j-1)*ease(t);
+        card.setAttribute('transform',`translate(${f*10} 0) rotate(${f*14} 0 13)`);
+      });
+  }
+}
+
+function animateFile(file,open) {
+  cancelAnimationFrame(file.frame);
+  const start=performance.now(), from=file.amount, lifts=file.lifts.slice();
+  const instant=reduced.matches, target=Number(open);
+  function tick(now) {
+    const ms=instant ? 1200 : Math.max(0,now-start);
+    file.amount=from+(target-from)*ease(ms/600);
+    file.lifts=lifts.map((v,j)=>{
+      const time=open ? (ms-85-j*52)/340 : (ms-(4-j)*22)/330;
+      return v+(target-v)*ease(time);
+    });
+    paint(file);
+    reveal(file,open ? clamp((ms-635)/445) : 0);
+    if (ms<(open?1080:600)) file.frame=requestAnimationFrame(tick);
+  }
+  tick(start);
+}
+
+function select(file) {
+  if (file===current) return;
+  if (current) animateFile(current,false);
+  current=file;
+  for (const other of files) other.el.classList.toggle('pale',!!file && other!==file);
+  if (file) animateFile(file,true);
+}
+
+let hopFrame;
+function hop() {
+  cancelAnimationFrame(hopFrame);
+  const mark=rabbit.querySelector('#leap');
+  if (reduced.matches) {
+    mark.animate([{opacity:.3},{opacity:1}],{duration:180});
+    return;
+  }
+  const start=performance.now();
+  function step(now) {
+    let ms=now-start;
+    // Each arc ends exactly on the pedestal.
+    for (const [duration,height] of [[505,80],[290,26],[220,14]]) {
+      if (ms<=duration) {
+        const t=clamp(ms/duration), y=-4*height*t*(1-t);
+        const tilt=-Math.sin(2*Math.PI*t)*height*.09;
+        mark.setAttribute('transform',`translate(0 ${y}) rotate(${tilt} 50 -25)`);
+        hopFrame=requestAnimationFrame(step);
+        return;
+      }
+      ms-=duration;
+    }
+    mark.removeAttribute('transform');
+  }
+  hopFrame=requestAnimationFrame(step);
+}
+
+function wireCabinet() {
+  rabbit.addEventListener('click',hop);
+  rabbit.addEventListener('keydown',e=>{
+    if (e.key==='Enter' || e.key===' ') {
+      e.preventDefault();
+      if(!e.repeat) hop();
+    }
+  });
+  files.forEach(file=>{
+    const {el}=file;
+    let pointer;
+    el.addEventListener('pointerdown',e=>pointer=e.pointerType);
+    el.addEventListener('pointerenter',e=>{
+      if(e.pointerType==='mouse') select(file);
+    });
+    el.addEventListener('pointerleave',e=>{
+      if(e.pointerType==='mouse' && current===file) select(null);
+    });
+    el.addEventListener('focus',()=>{
+      if(el.matches(':focus-visible')) select(file);
+    });
+    el.addEventListener('blur',()=>{
+      if(current===file && !el.matches(':hover')) select(null);
+    });
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter' || e.key===' ') {
+        e.preventDefault();
+        if(!e.repeat) current===file ? browse(file.i) : select(file);
+      }
+    });
+    el.addEventListener('click',e=>{
+      if (e.detail && (pointer==='touch'||pointer==='pen') && current!==file) select(file);
+      else browse(file.i);
+    });
+  });
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.file')) select(null);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') select(null);
+});
+build();
+compact.addEventListener('change',build);
+reduced.addEventListener('change',()=>{
+  cancelAnimationFrame(hopFrame);
+  rabbit.querySelector('#leap').removeAttribute('transform');
+  files.forEach(file=>animateFile(file,current===file));
+});
+
+// Local prompt templates are shared by the cabinet and search.
+const library = [
+  [
+    ['A twist of perspective', 'Tell the story of [an everyday event] in 150 words from the point of view of an object in the room. Give it a strong opinion, one mistaken belief and a secret. Let the last line reveal which object is speaking.'],
+    ['Invent a small world', 'Build a fictional town around this rule of nature — [rule]. Describe the skyline, a local proverb and a job that only exists here. End with a scene in which a newcomer breaks an unwritten rule.'],
+    ['Visual alchemy', 'Turn [idea] into three distinct image prompts. Try a woodcut print, a documentary photograph and a paper sculpture. For each, specify the focal point, framing, materials and lighting in fewer than 55 words.'],
+    ['Break a creative block', 'I’m stuck on [project]. Offer five ways forward, each removing a different resource or assumption. Choose the most surprising constraint and give me a ten-minute experiment to try it.']
+  ],
+  [
+    ['A lighter edit', 'Edit [draft] for clarity while keeping my voice. Cut repetition, use concrete verbs and preserve the facts. Return the revised text followed by the three most useful changes and why you made them.'],
+    ['Find the right name', 'Suggest twelve names for [thing] aimed at [audience]. Group them by approach — literal, evocative and playful. Read the strongest three aloud in a sample sentence and flag possible misreadings.'],
+    ['A thoughtful email', 'Turn [notes] into a short email to [recipient]. Lead with the main point, include only the context they need and close with one specific request. Give me two subject lines. Leave missing dates or details in brackets.'],
+    ['Opening lines', 'Write seven opening lines for an essay about [topic]. Try an anecdote, a sensory detail, a question, an unexpected comparison, dialogue, a contradiction and a very short statement. Use only the facts I provide.']
+  ],
+  [
+    ['Teach me by doing', 'Teach me [skill] by guiding me through a small project. Ask about my experience and available time, then pause. Once I answer, give me one step at a time with a way to check my work before moving on.'],
+    ['Practice interview', 'Act as an interviewer for [role]. Ask one realistic question at a time. After each answer, give one specific observation, ask for a missing detail and let me revise before moving on.'],
+    ['Explain a hard idea', 'Explain [concept] to someone who knows [familiar subject]. Start with an analogy and point out where it breaks down. Work through one example, then ask a question that tests whether I can apply it.'],
+    ['Review my code', 'Review [code] for correctness, readability and maintainability. Explain its behavior in plain language. Prioritize issues by their effect on users, show a minimal fix for each and suggest a focused test.']
+  ],
+  [
+    ['A second opinion', 'Help me decide between [options]. First ask which outcomes matter most to me. Then compare the options on those terms, identify the biggest unresolved assumption and suggest a low-cost way to test it.'],
+    ['Notes into next steps', 'Turn [meeting notes] into a short recap, decisions, open questions and action items. For each action, include an owner and due date only if stated. Mark anything that still needs agreement.'],
+    ['A fresh pair of eyes', 'Read [proposal] as a curious but skeptical reader. Restate the argument in its strongest form, identify two assumptions a reader could reasonably question and suggest evidence that would strengthen the case.'],
+    ['Make a little time', 'I have [time] and want to make progress on [goal]. Design a single focused session with a starting ritual, a concrete task and a stopping point. Include a shorter version for a low-energy day.']
+  ],
+  [
+    ['A week of writing', 'Curate seven connected writing prompts around [theme]. Each should take fifteen minutes and practice a different craft technique. Make the final exercise reuse an image from the first.'],
+    ['A learning bookshelf', 'Build a small reading list about [subject] for a [level] reader. Include an accessible introduction, a primary source and a contrasting viewpoint. Explain the order, flag uncertain citations and add a question for each reading.'],
+    ['A series of images', 'Plan a set of five image prompts exploring [subject] across the seasons. Define a consistent palette, viewpoint and recurring motif. Repeat these details in every prompt and use the last image as an epilogue.'],
+    ['A project starter kit', 'Create a set of four reusable templates for [type of project] covering the brief, first milestone, feedback and retrospective. Use bracketed placeholders and give a one-sentence example for each.']
+  ]
+];
+const search=document.querySelector('#search');
+const matches=document.querySelector('#matches');
+const panel=document.querySelector('dialog');
+const entries=document.querySelector('#entries');
+
+async function copyPrompt(button,prompt) {
+  try {
+    await navigator.clipboard.writeText(prompt.textContent);
+    button.textContent='Copied';
+  } catch {
+    const range=document.createRange();
+    range.selectNodeContents(prompt);
+    const selection=window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.textContent=document.execCommand('copy') ? 'Copied' : 'Select and copy text';
+  }
+  setTimeout(()=>button.textContent='Copy prompt',1600);
+}
+
+function browse(i,chosen=0) {
+  matches.hidden=true;
+  document.querySelector('#category').textContent=categories[i];
+  entries.replaceChildren();
+  library[i].forEach(([title,body],j)=>{
+    const item=document.createElement('details');
+    item.name='prompts';
+    item.open=chosen===j;
+    item.innerHTML='<summary></summary><p></p><button class="copy" aria-live="polite">Copy prompt</button>';
+    item.querySelector('summary').textContent=title;
+    const prompt=item.querySelector('p'), copy=item.querySelector('button');
+    prompt.textContent=body;
+    copy.onclick=()=>copyPrompt(copy,prompt);
+    entries.append(item);
+  });
+  panel.showModal();
+  panel.scrollTop=0;
+}
+document.querySelector('#close').onclick=()=>panel.close();
+panel.addEventListener('click',e=>{
+  if (e.target!==panel) return;
+  const box=panel.getBoundingClientRect();
+  if(e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom) panel.close();
+});
+function findPrompts() {
+  const query=search.value.trim().toLowerCase();
+  matches.replaceChildren();
+  matches.hidden=!query;
+  if (!query) return;
+  const words=query.split(/\s+/);
+  const results=[];
+  library.forEach((list,i)=>list.forEach(([title,body],j)=>{
+    const haystack=[categories[i],title,body].join(' ').toLowerCase();
+    if(!words.every(word=>haystack.includes(word))) return;
+    const rank=categories[i].toLowerCase()===query ? 0 : title.toLowerCase().includes(query) ? 1 : 2;
+    results.push({title,i,j,rank});
+  }));
+  results.sort((a,b)=>a.rank-b.rank);
+  for (const {title,i,j} of results) {
+    const row=document.createElement('button');
+    row.innerHTML='<span></span><em></em>';
+    row.firstChild.textContent=title;
+    row.lastChild.textContent=categories[i];
+    row.onclick=()=>{
+      search.focus({preventScroll:true});
+      browse(i,j);
+    };
+    matches.append(row);
+  }
+  if (!matches.children.length) matches.innerHTML='<p>No prompts found.</p>';
+  matches.scrollTop=0;
+}
+search.oninput=findPrompts;
+search.onclick=findPrompts;
+const searchBox=search.parentElement;
+searchBox.addEventListener('focusout',e=>{
+  if(!searchBox.contains(e.relatedTarget)) matches.hidden=true;
+});
+document.addEventListener('pointerdown',e=>{
+  if(!searchBox.contains(e.target)) matches.hidden=true;
+});
+document.addEventListener('keydown',e=>{
+  if (panel.open) return;
+  if(e.key==='/' && !e.ctrlKey && !e.metaKey && e.target!==search) {
+    e.preventDefault();
+    select(null);
+    search.focus();
+    search.select();
+    findPrompts();
+    return;
+  }
+  if(!searchBox.contains(e.target)) return;
+  if(e.key==='Escape') {
+    e.preventDefault();
+    search.focus();
+    if(matches.hidden) { search.value=''; search.blur(); }
+    matches.hidden=true;
+  } else if(e.key==='ArrowDown'||e.key==='ArrowUp') {
+    e.preventDefault();
+    if(matches.hidden) findPrompts();
+    const rows=[search,...matches.querySelectorAll('button')];
+    const next=rows.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);
+    rows[(next+rows.length)%rows.length].focus();
+  } else if(e.key==='Enter' && e.target===search) {
+    if(matches.hidden) findPrompts();
+    matches.querySelector('button')?.click();
+  }
+});
+</script>
+</body>
+</html>

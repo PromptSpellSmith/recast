@@ -4,6 +4,7 @@
 # Needs: sudo, claude and codex installed and signed in. Prints no secret.
 set -euo pipefail
 g="$(id -gn)"
+skill="$(cd "$(dirname "$0")/.." && pwd -P)"
 id bench >/dev/null 2>&1 || sudo useradd -m -s /bin/bash bench
 sudo mkdir -p /srv/bench /opt/codex /home/bench/.codex; sudo chown "$(id -un)" /srv/bench
 for d in /Users "$HOME"; do [ -d "$d" ] && sudo chgrp "$g" "$d" && sudo chmod 750 "$d"; done
@@ -16,7 +17,15 @@ exec sudo -n -u bench -H env -i HOME=/home/bench LANG=C.UTF-8 TERM=dumb \
   /bin/bash -c "umask 000; $1"
 S
 chmod 755 /srv/bench/as-bench.sh
-(cd /srv/bench && [ -d node_modules/playwright ] || npm i playwright >/dev/null; cd /srv/bench && npx playwright install --with-deps chromium >/dev/null)
+cd /srv/bench
+[ -d node_modules/playwright ] || npm i playwright > /dev/null
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"
+opens() { node -e "require('playwright').chromium.launch().then((b) => b.close())" > /dev/null 2>&1; }
+# Many containers come with a browser. Install one only if it doesn't open.
+opens || { sudo mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"; sudo chown "$(id -un)" "$PLAYWRIGHT_BROWSERS_PATH"; npx playwright install --with-deps chromium || true; opens || { echo "no browser opens, see above"; exit 1; }; }
+# So that record.mjs and check.mjs find the browser wherever this skill is installed.
+mkdir -p "$skill/node_modules"
+for m in playwright playwright-core; do ln -sfn "/srv/bench/node_modules/$m" "$skill/node_modules/$m"; done
 command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }
 if command -v codex >/dev/null; then
   v="$(dirname "$(dirname "$(find "$(npm root -g)/@openai/codex" -type f -path '*/bin/codex' -size +5M | head -1)")")"

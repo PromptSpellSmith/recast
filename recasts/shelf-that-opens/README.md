@@ -16,3 +16,22 @@ where it was, so the sides stretch and you see a drawer.
 `spec.md` has the measurements and where we misread them. `RULES.md` is how we judged.
 
 Not checked: Safari, Firefox, a real phone.
+
+## Every run
+
+One prompt, no second message. "Opens to" is how much the front grows (X: 6 to 13%).
+
+| Page | Agent | Time | Cost at API prices | Opens to | What we saw |
+|---|---|---|---|---|---|
+| v1-claude-1 | Claude Opus 5.6 | 369 s | $1.49 | | A tracing. The room swings, the front leans |
+| v1-codex-1 | GPT-6.3 Astra, high | 689 s | not shown by Codex | | A tracing. The room swings, papers fan out |
+| v2-claude-1 | Claude Opus 5.6 | 440 s | $1.41 | +36% | Right idea. Room fades, dashes over the fronts, too far |
+| v2-codex-1 | GPT-6.3 Astra, high | 712 s | | +31% | The same three faults |
+| v3-claude-1 | Claude Opus 5.6 | 362 s | $1.31 | +14% | Passes. "please" types itself |
+| v3-claude-2 | Claude Opus 5.6 | 349 s | $1.30 | +13% | Passes |
+| v3-codex-1 | GPT-6.3 Astra, high | 632 s | | +9% | Passes. Signs on the boxes, prompts you can read |
+| v3-codex-2 | GPT-6.3 Astra, high | 622 s | | +10% | Passes |
+
+"Passes" means yes to all nine questions in `RULES.md`. A script checked the keyboard (all five
+boxes), a tap (one box), less motion, errors and width. We answered the rest from film.
+Claude Code 2.1.357, Codex 0.180.0.
